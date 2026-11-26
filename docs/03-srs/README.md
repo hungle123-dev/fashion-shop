@@ -3,8 +3,8 @@
 | Mục | Nội dung |
 |---|---|
 | Tài liệu | Software Requirements Specification |
-| Phiên bản | 0.2 (nháp) |
-| Trạng thái | Quyết định và bổ sung đã duyệt 25/11/2026, đã cập nhật vào BRD 0.3. Bản 0.2: rà soát kỹ thuật 26/11/2026, xem [mục cuối](#rà-soát-kỹ-thuật-26112026) |
+| Phiên bản | 0.3 (nháp) |
+| Trạng thái | Quyết định và bổ sung đã duyệt 25/11/2026, đã cập nhật vào BRD 0.3. Bản 0.2: rà soát kỹ thuật 26/11/2026, xem [mục cuối](#rà-soát-kỹ-thuật-26112026). Bản 0.3: thêm quy ước code (12), SRS-DEC-11, 12 |
 | Phạm vi | MVP = GĐ1 + GĐ2 trong [feature theo module](../feature-theo-module.xlsx). GĐ3, GĐ4 chưa đặc tả |
 | Đầu vào | [BRD](../01-ba/BRD.md), [User story](../01-ba/user-stories.md), [SAD](../02-architecture/SAD.md), [ADR](../02-architecture/adr/README.md) |
 | Cập nhật | 25/11/2026 |
@@ -26,6 +26,7 @@ BRD nói **cần gì**, SAD nói **thiết kế thế nào**, SRS nói **dev ph�
 | [09-notification.md](09-notification.md) | Email: mẫu, điều kiện gửi, chống trùng, gửi lại | US-21 |
 | [10-frontend.md](10-frontend.md) | Route, cách render và cache, SEO, cookie, đo lường, màn hình | US-01 – 49 (phần giao diện) |
 | [11-kiem-thu.md](11-kiem-thu.md) | Chiến lược test, ánh xạ tiêu chí chấp nhận → test, kịch bản khó | Mọi story |
+| [12-quy-uoc-code.md](12-quy-uoc-code.md) | Quy ước code backend: gói trong module, phụ thuộc, đặt tên, từng tầng, lỗi, sự kiện, test, module mẫu (nháp, chờ duyệt) | Mọi story |
 
 ## Cách đọc
 
@@ -50,6 +51,8 @@ Các điểm BRD và SAD còn để ngỏ, SRS chọn mặc định sau. Chủ d
 | SRS-DEC-08 | Lưu địa chỉ từ checkout (US-15 #2) | Frontend gọi API sổ địa chỉ sau khi đặt hàng thành công. `ordering` không phụ thuộc `customer` | 05, 07 |
 | SRS-DEC-09 | Đăng ký có tự đăng nhập không (US-24 #1) | **Không.** Tự đăng nhập làm lộ email nào đã có tài khoản, trái RULE-ACC-06 và US-24 #2. Cần sửa US-24 #1 | 07 |
 | SRS-DEC-10 | Mã HTTP của chuyển hướng vĩnh viễn (RULE-ADM-06, US-29 #3, US-46 #2) | **308.** `permanentRedirect()` của Next.js trả 308; công cụ tìm kiếm xử lý 308 như 301. Không viết thêm tầng chuyển hướng riêng chỉ để ra số 301. Duyệt 26/11/2026, đã cập nhật BRD 0.4, user story 0.3 | 02, 10 |
+| SRS-DEC-11 | Sự kiện đi ngược chiều phụ thuộc (`PaymentSucceeded` → ordering, `StockStatusChanged` → catalog) tạo vòng phụ thuộc kiểu, `ApplicationModules.verify()` báo lỗi (maintainer Spring Modulith, issue #1981) | **Interface phía nghe.** Module nghe khai interface trong `api.events` của mình (`OrderPaymentSucceeded`, `SkuStockStatusChanged`), sự kiện của module phát `implements` nó. Duyệt 26/11/2026, đã cập nhật SAD 0.5 mục 6.2, 6.3 | 01, 02, 03, 05, 06, 12 |
+| SRS-DEC-12 | Gói `api` của module là gói con, Spring Modulith mặc định coi là nội bộ | `api`, `api.events` là `@NamedInterface`; phụ thuộc khai tường minh dạng `"inventory :: api"`; `shared` là gói phẳng; `platform` lộ `media`, `html` bằng named interface. Duyệt 26/11/2026, đã cập nhật SAD 0.5 mục 6.4 | 01, 12 |
 
 ## Bổ sung so với BRD
 

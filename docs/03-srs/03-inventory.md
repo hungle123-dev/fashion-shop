@@ -118,7 +118,7 @@ Không trả số lượng chính xác ra API này. SKU không tồn tại bị 
 
 > Trang sản phẩm có danh sách `skuId` từ catalog nên gọi thẳng API này. Catalog không gọi inventory (tránh vòng phụ thuộc, xem 02-catalog SRS-CAT-10).
 
-**SRS-INV-06.** Mỗi khi một thao tác làm SKU đổi giữa `available > 0` và `available = 0`, phát `StockStatusChanged(skuId, inStock, stockVersion)`. Mọi câu cập nhật `stock_item` đều tăng `stock_version`. Catalog nghe để cập nhật bảng đọc lọc size và làm mới cache trang (SRS-DEC-05). Chỉ phát khi qua ngưỡng 0, không phát cho mọi thay đổi.
+**SRS-INV-06.** Mỗi khi một thao tác làm SKU đổi giữa `available > 0` và `available = 0`, phát `StockStatusChanged(skuId, inStock, stockVersion)`. Mọi câu cập nhật `stock_item` đều tăng `stock_version`. Catalog nghe để cập nhật bảng đọc lọc size và làm mới cache trang (SRS-DEC-05). Chỉ phát khi qua ngưỡng 0, không phát cho mọi thay đổi. `StockStatusChanged` `implements catalog.api.events.SkuStockStatusChanged`, để catalog nghe mà không phụ thuộc kiểu của inventory (SRS-DEC-11; inventory vốn đã phụ thuộc `catalog`).
 
 ## 6. Quản trị tồn kho
 
