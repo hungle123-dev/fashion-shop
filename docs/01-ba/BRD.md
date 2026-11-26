@@ -3,7 +3,7 @@
 | Mục | Nội dung |
 |---|---|
 | Tài liệu | Business Requirements Document (BRD) |
-| Phiên bản | 0.3: cập nhật theo SRS đã duyệt, xem [lịch sử](#lịch-sử-thay-đổi) |
+| Phiên bản | 0.4: rà soát kỹ thuật, xem [lịch sử](#lịch-sử-thay-đổi) |
 | Trạng thái | Đã duyệt |
 | Phạm vi | MVP = chặng 1 + chặng 2 trong [Discovery brief](../00-discovery/02-discovery-brief.md#33-lộ-trình-học-cả-11-năng-lực-chia-theo-chặng) |
 | Tài liệu đi kèm | [User story và tiêu chí chấp nhận](user-stories.md) |
@@ -15,6 +15,7 @@
 |---|---|
 | 0.1 | Bản đầu |
 | 0.2 | Thêm RULE-PAY-10 (thanh toán trùng). Hoàn tiền cho đơn hàng hoàn về. Thêm dòng tồn kho khi khôi phục đơn. Sửa mã S của NFR-AVL-01, NFR-DR-01. Bỏ quyền "xem khách hàng" không có story. Bỏ ngày sinh khách hàng. Thêm email mời quản trị |
+| 0.4 | RULE-ADM-06: "chuyển hướng 301" đổi thành "chuyển hướng vĩnh viễn (301 hoặc 308)", vì Next.js trả 308 cho chuyển hướng vĩnh viễn ([SRS-DEC-10](../03-srs/README.md)) |
 | 0.3 | Cập nhật theo SRS đã duyệt ([SRS-DEC, SRS-ADD](../03-srs/README.md)): thêm RULE-CHK-10 thời gian giao dự kiến, RULE-CAT-09 nhóm màu, chuyển `FAILED → SUCCEEDED`, 3 email mới (đã có tài khoản, hoàn tiền thanh toán muộn, hoàn tiền thanh toán trùng). Duyệt DEC-01..09 |
 
 ---
@@ -32,7 +33,7 @@
 9. [Thông tin cần quản lý](#9-thông-tin-cần-quản-lý)
 10. [Yêu cầu phi chức năng](#10-yêu-cầu-phi-chức-năng)
 11. [Giả định, ràng buộc, phụ thuộc](#11-giả-định-ràng-buộc-phụ-thuộc)
-12. [Quyết định BA cần duyệt](#12-quyết-định-ba-cần-duyệt)
+12. [Quyết định BA đã duyệt](#12-quyết-định-ba-đã-duyệt)
 13. [Truy vết](#13-truy-vết)
 
 ---
@@ -453,7 +454,7 @@ Các giá trị có mã `CFG-` là **mặc định ban đầu**, admin chỉnh �
 | RULE-ADM-03 | Phải luôn còn ít nhất **một Quản trị viên** đang hoạt động |
 | RULE-ADM-04 | Nhật ký thao tác không sửa, không xoá được, kể cả bởi Quản trị viên |
 | RULE-ADM-05 | Không xoá cứng sản phẩm, danh mục đã có đơn hàng tham chiếu. Chỉ chuyển sang ngừng bán hoặc ẩn |
-| RULE-ADM-06 | Đổi slug của danh mục hoặc sản phẩm thì tự tạo chuyển hướng 301 từ URL cũ |
+| RULE-ADM-06 | Đổi slug của danh mục hoặc sản phẩm thì tự tạo **chuyển hướng vĩnh viễn** (301 hoặc 308, công cụ tìm kiếm xử lý như nhau) từ URL cũ |
 
 ### 8.9. Ma trận quyền
 

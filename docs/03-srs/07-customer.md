@@ -45,7 +45,7 @@ CREATE UNIQUE INDEX one_default_address ON customer.address (customer_id) WHERE 
 
 ## 2. Mật khẩu và token
 
-**SRS-ACC-01. Mật khẩu** (RULE-ACC-02, NFR-SEC-02): 8 – 128 ký tự (đếm theo ký tự Unicode), không nằm trong danh sách mật khẩu phổ biến (so sánh không phân biệt hoa thường). Danh sách: 10.000 mật khẩu phổ biến nhất của bộ SecLists, cộng danh sách tiếng Việt tự soạn (`matkhau`, `123456789a`…), nằm ở `backend/src/main/resources/security/common-passwords.txt`. Không đạt → 400 `WEAK_PASSWORD`, `detail` nói lý do (US-24 #3). Băm bằng Argon2id tham số mặc định của Spring Security 6.
+**SRS-ACC-01. Mật khẩu** (RULE-ACC-02, NFR-SEC-02): 8 – 128 ký tự (đếm theo ký tự Unicode), không nằm trong danh sách mật khẩu phổ biến (so sánh không phân biệt hoa thường). Danh sách: 10.000 mật khẩu phổ biến nhất của bộ SecLists, cộng danh sách tiếng Việt tự soạn (`matkhau`, `123456789a`…), nằm ở `backend/src/main/resources/security/common-passwords.txt`. Không đạt → 400 `WEAK_PASSWORD`, `detail` nói lý do (US-24 #3). Băm bằng Argon2id (`Argon2PasswordEncoder` của Spring Security 7, tham số mặc định). Encoder này cần thư viện **BouncyCastle** (`org.bouncycastle:bcprov-jdk18on`); thiếu thì lỗi khi chạy. Bọc trong `DelegatingPasswordEncoder` để sau này đổi thuật toán mà không phải bắt khách đặt lại mật khẩu.
 
 **SRS-ACC-02. Token** (RULE-ACC-04): 32 byte ngẫu nhiên, base64url, gửi trong link email. Database chỉ lưu SHA-256. Xác thực email hết hạn sau 24 giờ; đặt lại mật khẩu sau 30 phút. Dùng xong đặt `used_at`, không dùng lại được. Tạo token mới cùng loại thì vô hiệu các token cũ chưa dùng.
 

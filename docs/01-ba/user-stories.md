@@ -2,7 +2,7 @@
 
 | Mục | Nội dung |
 |---|---|
-| Phiên bản | 0.2: sửa US-24 #1, thêm quy tắc cho US-02, US-20 theo SRS đã duyệt |
+| Phiên bản | 0.3: US-29 #3, US-46 #2 ghi "chuyển hướng vĩnh viễn" thay cho "301" (SRS-DEC-10). Bản 0.2: sửa US-24 #1, thêm quy tắc cho US-02, US-20 theo SRS đã duyệt |
 | Thuộc | [BRD](BRD.md) |
 | Cập nhật | 25/11/2026 |
 
@@ -439,7 +439,7 @@
 |---|---|---|---|
 | 1 | | Tạo danh mục con dưới "Nam" | Danh mục mới xuất hiện trong menu theo thứ tự đã đặt |
 | 2 | Slug trùng với danh mục khác cùng cấp | Lưu | Báo lỗi trùng |
-| 3 | Đổi slug "giay-chay" thành "giay-chay-bo" | Lưu | URL cũ chuyển hướng 301 sang URL mới |
+| 3 | Đổi slug "giay-chay" thành "giay-chay-bo" | Lưu | URL cũ chuyển hướng vĩnh viễn (301/308) sang URL mới |
 | 4 | Danh mục có sản phẩm | Xoá | Không cho xoá, gợi ý ẩn |
 | 5 | | Đặt danh mục A làm con của chính con của A | Bị chặn (không cho tạo vòng) |
 
@@ -667,7 +667,7 @@
 | # | Cho trước | Khi | Thì |
 |---|---|---|---|
 | 1 | Sản phẩm "Áo thun Chạy bộ", màu Đen | Xem URL | Dạng `/san-pham/ao-thun-chay-bo-den-<mã>` (tiếng Việt không dấu, chữ thường) |
-| 2 | Đổi tên sản phẩm | Mở URL cũ | Chuyển hướng 301 sang URL mới |
+| 2 | Đổi tên sản phẩm | Mở URL cũ | Chuyển hướng vĩnh viễn (301/308) sang URL mới |
 | 3 | URL có bộ lọc | Xem mã trang | Có thẻ canonical đúng |
 
 ### US-47: Metadata, sitemap, dữ liệu có cấu trúc

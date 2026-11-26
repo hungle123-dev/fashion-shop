@@ -15,6 +15,9 @@ Phải chạy được toàn bộ bằng một lệnh (NFR-OPS-01). Q5 (demo cô
 - Cục bộ: Docker Compose gồm Nginx, Storefront, Admin, backend, PostgreSQL, Redis, MinIO, Mailpit.
 - Demo (chặng 3, giả định cho Q5): một máy chủ ảo nhỏ chạy cùng bộ Compose, chứng chỉ thật, CDN cho file tĩnh, sao lưu PostgreSQL + WAL ra lưu trữ ngoài.
 - CD từ GitHub Actions: build image, đẩy registry, triển khai bằng SSH.
+- Lưu ý khi viết Dockerfile và Compose:
+  - Image Temurin JRE **không có sẵn `curl`**, nên healthcheck của backend phải tự cài (`apt-get install -y --no-install-recommends curl`) hoặc dùng cách kiểm tra khác.
+  - Image `postgres:18` đổi thư mục dữ liệu: volume gắn vào **`/var/lib/postgresql`**, không còn `/var/lib/postgresql/data`.
 
 ## Phương án đã cân nhắc
 
