@@ -3,15 +3,16 @@
 | Mục | Nội dung |
 |---|---|
 | Tài liệu | Solution Architecture Document (SAD) |
-| Phiên bản | 0.4 (nháp) |
+| Phiên bản | 0.5 (nháp) |
 | Trạng thái | Chờ chủ dự án duyệt |
 | Đầu vào | [BRD](../01-ba/BRD.md), [User story](../01-ba/user-stories.md), [Discovery brief](../00-discovery/02-discovery-brief.md) |
 | Quyết định | [ADR](adr/README.md) |
-| Cập nhật | 25/11/2026 |
+| Cập nhật | 26/11/2026 |
 
 | Bản | Thay đổi |
 |---|---|
 | 0.1 | Bản đầu |
+| 0.5 | Khi viết quy ước code (SRS 12), đã duyệt 26/11/2026: phụ thuộc tính theo **kiểu**, kể cả kiểu sự kiện, nên bỏ hai vòng `ordering ↔ payment`, `catalog ↔ inventory` bằng interface phía nghe (mục 6.2, 6.3, SRS-DEC-11); gói `api` là named interface (mục 6.4, SRS-DEC-12) |
 | 0.4 | Rà soát kỹ thuật 26/11/2026 (đối chiếu source và tài liệu chính thức): ghi khoá idempotency bằng `INSERT … ON CONFLICT DO NOTHING` (mục 7.1); JUnit 6 / `archunit-junit6` (mục 4, 10.5); cột `stock_version` (mục 8.2); Argon2 cần BouncyCastle, header Nginx `always` (mục 10.2); thêm OPEN-6 |
 | 0.3 | Khi viết SRS: thêm phụ thuộc `inventory → catalog`, `inventory → settings`, `notification → ordering`; thêm sự kiện `SkuCreated`, `StockStatusChanged`; bỏ `CustomerEmailVerified` (lịch sử đơn truy vấn theo email đã xác thực); chốt OPEN-3 bằng ADR-014 |
 | 0.2 | Sau rà soát: tạo thanh toán gọi đồng bộ, thêm bảng 7.2.1 xử lý `OrderCancelled`, ghi khoá idempotency trước tiên, thêm module `location`, sự kiện `OrderCreated`, `LatePaymentRejected`. COD không tạo `Payment`. Đổi `size` thành `per_page`, đổi đường làm mới cache, đổi mã mục tiêu chất lượng thành `QG-` |
@@ -251,6 +252,7 @@ flowchart LR
 - **Mũi tên liền:** gọi đồng bộ qua API công khai của module (interface trong gói `api`).
 - **Mũi tên đứt:** sự kiện domain qua outbox, xử lý sau khi giao dịch gốc đã commit.
 - **Không có vòng phụ thuộc đồng bộ.** `payment` gọi đồng bộ `ordering` để đọc đơn (trạng thái, tổng tiền, hạn thanh toán) khi tạo thanh toán. Chiều ngược lại, `ordering` chỉ nói với `payment` bằng sự kiện.
+- **Không có vòng phụ thuộc kiểu, kể cả qua sự kiện** (SRS-DEC-11). Spring Modulith tính phụ thuộc theo kiểu: listener nhận sự kiện của module `X` là phụ thuộc `X`, và `ApplicationModules.verify()` báo vòng (maintainer xác nhận ở [issue #1981](https://github.com/spring-projects/spring-modulith/issues/1981)). Hai mũi tên đứt đi ngược chiều mũi tên liền (`payment → ordering`, `inventory → catalog`) vì vậy dùng **interface phía nghe**: phía nghe khai interface trong `api.events` của mình, sự kiện của phía phát `implements` interface đó. Phụ thuộc kiểu khi đó chỉ còn `payment → ordering` và `inventory → catalog`. Cách làm ở [SRS 12 mục 10.2](../03-srs/12-quy-uoc-code.md#102-sự-kiện-ngược-chiều-phụ-thuộc-srs-code-31).
 - `customer --> cart`: khi đăng nhập, `customer` gọi `cart` để gộp giỏ (RULE-CART-06).
 - Thông tin khách (địa chỉ đã lưu) do frontend lấy từ `customer` rồi gửi kèm lệnh đặt hàng, nên `ordering` không phụ thuộc `customer`. Đơn lưu ảnh chụp địa chỉ (RULE-ORD-08).
 - `audit` không vẽ trên sơ đồ cho gọn: **mọi module có thao tác quản trị** (catalog, inventory, ordering, payment, content, settings, staff) đều phát sự kiện cho `audit`.
@@ -265,12 +267,12 @@ flowchart LR
 | `OrderShipped`, `OrderDelivered` | ordering | notification | Email |
 | `OrderReturned` | ordering | payment | Hoàn tiền nếu đã trả online (RULE-ORD-06) |
 | `LatePaymentRejected` | ordering | payment | Thanh toán đến muộn nhưng không khôi phục được đơn. Payment hoàn tiền (RULE-PAY-08) |
-| `PaymentSucceeded` | payment | ordering | Chuyển đơn sang `PLACED`, hoặc thử khôi phục đơn đã huỷ (RULE-PAY-08). **Không** phát cho thanh toán trùng: payment tự hoàn tiền (RULE-PAY-10) |
+| `PaymentSucceeded` | payment | ordering | Chuyển đơn sang `PLACED`, hoặc thử khôi phục đơn đã huỷ (RULE-PAY-08). **Không** phát cho thanh toán trùng: payment tự hoàn tiền (RULE-PAY-10). Implements `ordering.api.events.OrderPaymentSucceeded`; ordering nghe interface này (SRS-DEC-11) |
 | `DuplicatePaymentRefunding` | payment | notification | Email báo thanh toán trùng đang được hoàn |
 | `RefundSucceeded` | payment | notification | Email hoàn tiền |
 | `CustomerRegistered`, `PasswordResetRequested`, `PasswordChanged` | customer | notification | Email tài khoản |
 | `SkuCreated` | catalog | inventory | Tạo dòng tồn kho 0 cho SKU mới |
-| `StockStatusChanged` | inventory | catalog | SKU chuyển giữa còn hàng và hết hàng: cập nhật bảng đọc lọc size, làm mới cache trang |
+| `StockStatusChanged` | inventory | catalog | SKU chuyển giữa còn hàng và hết hàng: cập nhật bảng đọc lọc size, làm mới cache trang. Implements `catalog.api.events.SkuStockStatusChanged`; catalog nghe interface này (SRS-DEC-11) |
 | `StaffInvited` | staff | notification | Email mời quản trị |
 | `*Changed` (thao tác quản trị, kèm người thực hiện) | các module | audit | Ghi nhật ký |
 
@@ -291,7 +293,7 @@ ordering/
 │   └── service/              ← hiện thực use case, quản lý giao dịch
 └── adapter/
     ├── in/web/               ← REST controller, DTO, ánh xạ lỗi
-    ├── in/event/             ← nghe PaymentSucceeded, ...
+    ├── in/event/             ← nghe OrderPaymentSucceeded (interface, SRS-DEC-11), ...
     ├── in/scheduler/         ← tác vụ huỷ đơn quá hạn
     └── out/
         ├── persistence/      ← bảng, ánh xạ, repository adapter
@@ -304,6 +306,8 @@ ordering/
 2. `application` chỉ phụ thuộc `domain` và các port của chính nó.
 3. `adapter` phụ thuộc `application`, không ngược lại.
 4. Module khác chỉ được dùng gói `api` (và `shared`).
+
+Spring Modulith mặc định chỉ cho module khác dùng **gói gốc** của module; mọi gói con, kể cả `api`, là nội bộ. Vì vậy `api` và `api.events` được đánh dấu `@NamedInterface`, mỗi module khai phụ thuộc tường minh dạng `"inventory :: api"` trong `@ApplicationModule(allowedDependencies)`. `shared` là một gói phẳng. `platform` lộ ra từng gói con module nghiệp vụ cần (`media`, `html`) bằng named interface (SRS-DEC-12, [SRS 12 mục 3](../03-srs/12-quy-uoc-code.md#3-quy-tắc-phụ-thuộc-và-khai-báo-modulith)). Quy ước code chi tiết cho từng tầng ở [SRS 12](../03-srs/12-quy-uoc-code.md).
 
 ---
 

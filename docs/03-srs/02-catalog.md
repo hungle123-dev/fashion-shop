@@ -174,6 +174,8 @@ CREATE INDEX ON catalog.listing_variant (price, launched_at DESC);
 - Lệnh quản trị `POST /api/admin/v1/catalog/listing-rebuild` dựng lại toàn bộ từ bảng catalog (quyền `CATALOG_MANAGE`), **giữ nguyên** `in_stock_sizes` đang có. Muốn đồng bộ lại cả tồn kho thì chạy thêm lệnh phát lại trạng thái bên inventory (03-inventory SRS-INV-10).
 
 > Catalog **không** gọi `inventory.api`, vì inventory đã gọi `catalog.api` (lấy tên sản phẩm cho màn quản trị tồn kho). Gọi cả hai chiều sẽ tạo vòng phụ thuộc mà test kiến trúc chặn.
+>
+> Vì lý do đó, catalog cũng **không** import kiểu `StockStatusChanged` của inventory: phụ thuộc kiểu qua sự kiện cũng tính là vòng (SRS-DEC-11). Catalog khai interface `catalog.api.events.SkuStockStatusChanged` (`eventId`, `skuId`, `inStock`, `stockVersion`) và listener nhận interface này. `StockStatusChanged` của inventory `implements` nó (03-inventory SRS-INV-06).
 
 Bỏ dấu: chuẩn hoá NFD, bỏ dấu kết hợp, `đ` → `d`, chữ thường. Cùng một hàm Java dùng cho `search_text` và từ khoá tìm kiếm.
 
@@ -317,6 +319,12 @@ Lần đầu `ACTIVE`: đặt `launched_at = now()`, `ever_published = true`.
 | `SkuCreated(skuId, skuCode)` | inventory (SRS-INV-03) |
 | `CatalogContentChanged(tags)` | chính catalog: gọi Storefront làm mới cache theo tag (10-frontend SRS-FE-05) |
 | `CategoryChanged`, `ProductChanged`, `SizeChartChanged` (kèm người thực hiện, trước và sau) | audit |
+
+Interface sự kiện catalog **nghe** (khai trong `catalog.api.events`, module khác implements, SRS-DEC-11):
+
+| Interface | Do sự kiện nào implements |
+|---|---|
+| `SkuStockStatusChanged` | `inventory.api.events.StockStatusChanged` (SRS-CAT-10) |
 
 ## 9. Location: đơn vị hành chính
 
