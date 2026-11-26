@@ -16,9 +16,11 @@ Trong cùng một giao dịch với việc tạo đơn:
 
 ```sql
 UPDATE inventory.stock_item
-SET reserved = reserved + :qty, version = version + 1
+SET reserved = reserved + :qty, stock_version = stock_version + 1
 WHERE sku_id = :sku AND on_hand - reserved >= :qty;
 ```
+
+- `stock_item` **không** được lưu qua repository Spring Data JDBC ([ADR-014](ADR-014-spring-data-jdbc.md)). Lưu cả aggregate sẽ `UPDATE` mọi cột, kể cả `reserved` đã đọc trước đó, và ghi đè lần giữ hàng đang chạy song song, dẫn tới bán quá. Mọi thay đổi tồn kho (giữ, nhả, gửi, nhận trả, điều chỉnh) chỉ đi qua câu SQL có điều kiện.
 
 - Số dòng cập nhật = 0 nghĩa là dòng đó thiếu hàng. Chạy hết các dòng để gom đủ danh sách SKU thiếu cho khách, rồi rollback toàn bộ đơn.
 - Các SKU được cập nhật theo thứ tự mã cố định để tránh deadlock.

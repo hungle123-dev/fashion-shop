@@ -130,9 +130,9 @@ CREATE TABLE catalog.sku (
 | Sản phẩm (một màu) | `/san-pham/{productSlug}-{colorSlug}-{variantCode}`, ví dụ `/san-pham/ao-thun-chay-bo-den-x1a2b3` | US-46 #1 |
 | Tìm kiếm | `/tim-kiem?q=…` | `noindex` (US-04 #6) |
 
-**SRS-CAT-06. Giải URL sản phẩm** (SRS-DEC-03): lấy 6 ký tự sau dấu gạch cuối cùng làm mã biến thể, không phân biệt hoa thường. Không thấy → 404. Thấy nhưng phần còn lại khác URL chuẩn hiện tại → **301** sang URL chuẩn (US-46 #2). Vì thế đổi tên sản phẩm không cần bảng chuyển hướng.
+**SRS-CAT-06. Giải URL sản phẩm** (SRS-DEC-03): lấy 6 ký tự sau dấu gạch cuối cùng làm mã biến thể, không phân biệt hoa thường. Không thấy → 404. Thấy nhưng phần còn lại khác URL chuẩn hiện tại → **chuyển hướng vĩnh viễn** (308, SRS-DEC-10) sang URL chuẩn (US-46 #2). Vì thế đổi tên sản phẩm không cần bảng chuyển hướng.
 
-**SRS-CAT-07. Giải URL danh mục.** Tìm `category.path`; không thấy thì tìm `category_redirect.old_path` → 301 sang path hiện tại của danh mục đó (US-29 #3); không thấy nữa → 404. Danh mục `visible = false` hoặc có tổ tiên bị ẩn → 404 (US-01 #3).
+**SRS-CAT-07. Giải URL danh mục.** Tìm `category.path`; không thấy thì tìm `category_redirect.old_path` → chuyển hướng vĩnh viễn (308, SRS-DEC-10) sang path hiện tại của danh mục đó (US-29 #3); không thấy nữa → 404. Danh mục `visible = false` hoặc có tổ tiên bị ẩn → 404 (US-01 #3).
 
 **SRS-CAT-08.** Đổi slug hoặc cha của danh mục: tính lại `path` cho danh mục và **toàn bộ cây con**; với mỗi path cũ ghi một dòng `category_redirect` (RULE-ADM-06). Nếu path mới trùng một `old_path` đang có thì xoá dòng chuyển hướng đó.
 

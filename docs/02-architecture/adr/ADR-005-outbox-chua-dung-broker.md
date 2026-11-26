@@ -13,7 +13,12 @@ Email và các phản ứng giữa module (thanh toán → đơn, đơn → hoà
 ## Quyết định
 
 - Sự kiện domain được ghi vào bảng event publication của Spring Modulith **trong cùng giao dịch** với thay đổi.
-- Người nghe (`@ApplicationModuleListener`) chạy bất đồng bộ sau commit. Mặc định Spring Modulith chỉ gửi lại sự kiện chưa xong **khi khởi động lại**, nên cần thêm một tác vụ hẹn giờ gọi `IncompleteEventPublications` để thử lại định kỳ, có giãn cách, và dọn sự kiện đã xong.
+- Người nghe (`@ApplicationModuleListener`) chạy bất đồng bộ sau commit. Spring Modulith **mặc định không tự gửi lại** sự kiện chưa xong, kể cả khi khởi động lại (`spring.modulith.events.republish-outstanding-events-on-restart` mặc định `false`, và không nên bật khi chạy nhiều bản backend). Cách gửi lại dùng mô hình trạng thái của Spring Modulith 2.x:
+  - **Staleness monitor** (`spring.modulith.events.staleness.published`, `.processing`, `.resubmitted`) đánh dấu `FAILED` cho sự kiện kẹt quá thời hạn, kể cả sự kiện mất khỏi hàng đợi khi tắt máy.
+  - Tác vụ hẹn giờ (ShedLock) gọi `FailedEventPublications.resubmit(ResubmissionOptions…withMinAge(…))` để chỉ gửi lại sự kiện **đã thất bại**. Không gửi lại mọi sự kiện "chưa xong" bằng `IncompleteEventPublications`, vì sẽ gửi trùng sự kiện đang chờ trong hàng đợi.
+  - Dừng sau N lần: `spring.modulith.events.resubmission.abandon-after-attempts`.
+  - Dọn sự kiện đã xong: `spring.modulith.events.completion-mode` (`UPDATE` / `DELETE` / `ARCHIVE`) cùng tác vụ dọn dẹp.
+  - Chi tiết ở SRS 01 SRS-GEN-18.
 - Người nghe phải idempotent (ví dụ `notification.sent_email UNIQUE (event_id, template)`).
 - Chưa dùng Kafka hay RabbitMQ.
 

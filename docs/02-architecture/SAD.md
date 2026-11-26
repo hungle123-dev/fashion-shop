@@ -3,7 +3,7 @@
 | Mục | Nội dung |
 |---|---|
 | Tài liệu | Solution Architecture Document (SAD) |
-| Phiên bản | 0.3 (nháp) |
+| Phiên bản | 0.4 (nháp) |
 | Trạng thái | Chờ chủ dự án duyệt |
 | Đầu vào | [BRD](../01-ba/BRD.md), [User story](../01-ba/user-stories.md), [Discovery brief](../00-discovery/02-discovery-brief.md) |
 | Quyết định | [ADR](adr/README.md) |
@@ -12,6 +12,7 @@
 | Bản | Thay đổi |
 |---|---|
 | 0.1 | Bản đầu |
+| 0.4 | Rà soát kỹ thuật 26/11/2026 (đối chiếu source và tài liệu chính thức): ghi khoá idempotency bằng `INSERT … ON CONFLICT DO NOTHING` (mục 7.1); JUnit 6 / `archunit-junit6` (mục 4, 10.5); cột `stock_version` (mục 8.2); Argon2 cần BouncyCastle, header Nginx `always` (mục 10.2); thêm OPEN-6 |
 | 0.3 | Khi viết SRS: thêm phụ thuộc `inventory → catalog`, `inventory → settings`, `notification → ordering`; thêm sự kiện `SkuCreated`, `StockStatusChanged`; bỏ `CustomerEmailVerified` (lịch sử đơn truy vấn theo email đã xác thực); chốt OPEN-3 bằng ADR-014 |
 | 0.2 | Sau rà soát: tạo thanh toán gọi đồng bộ, thêm bảng 7.2.1 xử lý `OrderCancelled`, ghi khoá idempotency trước tiên, thêm module `location`, sự kiện `OrderCreated`, `LatePaymentRejected`. COD không tạo `Payment`. Đổi `size` thành `per_page`, đổi đường làm mới cache, đổi mã mục tiêu chất lượng thành `QG-` |
 
@@ -129,7 +130,7 @@ Phiên bản chính xác được chốt khi tạo khung dự án, chọn bản 
 | Dữ liệu | PostgreSQL, Redis |
 | Lưu ảnh | Lưu trữ tương thích S3 (MinIO ở máy cá nhân) |
 | Hạ tầng | Docker, Docker Compose, Nginx |
-| Test | JUnit 5, Testcontainers, ArchUnit, Spring Modulith test, Vitest, Playwright, k6 |
+| Test | JUnit 6 (Jupiter, theo Spring Boot 4), Testcontainers, ArchUnit (`archunit-junit6`), Spring Modulith test, Vitest, Playwright, k6 |
 | CI | GitHub Actions |
 | Quan sát (chặng 3) | OpenTelemetry, Prometheus, Grafana, Loki, Tempo |
 
@@ -323,9 +324,10 @@ sequenceDiagram
     B->>API: POST /api/v1/orders<br/>Idempotency-Key: k1<br/>các dòng giỏ, địa chỉ, COD, tổng khách đang thấy
     API->>UC: placeOrder(lệnh)
     Note over UC,DB: Một giao dịch database
-    UC->>DB: INSERT idempotency (k1, hash nội dung, ĐANG XỬ LÝ)
-    alt k1 đã tồn tại
-        DB-->>UC: Trùng khoá (request cùng khoá đang chạy thì chờ nó commit)
+    UC->>DB: INSERT idempotency (k1, hash nội dung, ĐANG XỬ LÝ)<br/>ON CONFLICT (key) DO NOTHING RETURNING key
+    alt Không chèn được (k1 đã tồn tại)
+        DB-->>UC: 0 dòng (request cùng khoá đang chạy thì câu INSERT chờ nó commit trước)
+        UC->>DB: SELECT bản ghi k1 (thấy bản đã commit)
         UC-->>B: Cùng nội dung: 201 kèm đơn cũ. Khác nội dung: 422
     else k1 mới
         UC->>CAT: Lấy giá, tên, ảnh, trạng thái bán hiện tại của các SKU
@@ -350,6 +352,7 @@ sequenceDiagram
 Điểm then chốt:
 
 - **Ghi khoá idempotency trước tiên**, trong cùng giao dịch. Hai request cùng khoá đến cùng lúc thì request sau bị khoá chính chặn lại đến khi request trước commit, rồi nhận kết quả cũ. Nếu chỉ "đọc xem có chưa rồi mới làm", cả hai đều thấy "chưa có" và tạo hai đơn.
+- Câu ghi khoá **phải** là `INSERT … ON CONFLICT (key) DO NOTHING`. Nếu dùng `INSERT` thường, request chờ sẽ nhận lỗi trùng khoá sau khi request kia commit, và trong PostgreSQL lỗi này **huỷ cả giao dịch**: không đọc lại được kết quả cũ, khách nhận 500 đúng vào ca cần chống trùng.
 - Giữ hàng, tạo đơn, ghi outbox, lưu khoá idempotency nằm **trong cùng một giao dịch**. Hoặc tất cả thành công, hoặc không có gì xảy ra (RULE-INV-03).
 - Đơn online đi cùng đường này nhưng vào trạng thái `AWAITING_PAYMENT` với hạn thanh toán, và không phát `OrderPlaced` (chỉ phát khi đơn vào `PLACED`).
 - Câu `UPDATE` có điều kiện là **nguyên tử** ở mức database. Hai người tranh nhau món cuối thì chỉ một câu cập nhật được 1 dòng (RULE-INV-04). Chi tiết ở [ADR-004](adr/ADR-004-giu-hang-bang-cap-nhat-co-dieu-kien.md).
@@ -506,7 +509,7 @@ erDiagram
         uuid sku_id PK
         int on_hand
         int reserved
-        int version
+        bigint stock_version
     }
     STOCK_MOVEMENT {
         uuid id PK
@@ -615,12 +618,12 @@ flowchart LR
 |---|---|
 | Phiên | Cookie `HttpOnly`, `Secure`, `SameSite=Lax`. Dữ liệu phiên ở Redis. Đổi mã phiên khi đăng nhập |
 | CSRF | Token CSRF cho mọi request thay đổi dữ liệu có dùng cookie |
-| Mật khẩu | Băm bằng Argon2id hoặc bcrypt. Kiểm tra danh sách mật khẩu phổ biến (RULE-ACC-02) |
+| Mật khẩu | Băm bằng Argon2id (`Argon2PasswordEncoder` của Spring Security 7, cần thêm thư viện BouncyCastle) hoặc bcrypt. Kiểm tra danh sách mật khẩu phổ biến (RULE-ACC-02) |
 | Quản trị | Realm riêng, TOTP bắt buộc, tên miền riêng, thời gian phiên ngắn hơn |
 | Phân quyền | Kiểm tra ở use case phía backend, không dựa vào việc ẩn nút trên giao diện (US-44 #2) |
 | Giới hạn tần suất | Bộ đếm trên Redis theo IP và theo tài khoản (NFR-SEC-03, RULE-ACC-05) |
 | Webhook | Kiểm tra chữ ký, chỉ nhận từ đường dẫn riêng, không cần phiên |
-| Header | CSP, HSTS, `X-Content-Type-Options`, `Referrer-Policy`, `frame-ancestors` |
+| Header | CSP, HSTS, `X-Content-Type-Options`, `Referrer-Policy`, `frame-ancestors`. Nginx dùng `add_header … always` để có cả trên trang lỗi (SRS 01 mục 13) |
 | Nội dung trang tĩnh | Lọc HTML theo danh sách cho phép trước khi lưu (US-42 #2) |
 | Bí mật | Biến môi trường, không commit. Có file mẫu `.env.example` |
 | CI | Quét phụ thuộc có lỗ hổng, quét bí mật, phân tích mã tĩnh |
@@ -730,3 +733,4 @@ Mỗi tiêu chí chấp nhận trong user story có mã test tương ứng, ví 
 | ~~OPEN-3~~ | Spring Data JDBC hay JPA cho lớp lưu trữ | **Đã chốt:** Spring Data JDBC ([ADR-014](adr/ADR-014-spring-data-jdbc.md)) | |
 | OPEN-4 | Nguồn dữ liệu đơn vị hành chính 2025 | Chưa chọn | Chỉ file dữ liệu của module `location` (DEP-03) |
 | OPEN-5 | Dịch vụ email cho bản demo | Chưa chọn | Chỉ adapter email |
+| OPEN-6 | Một backend phục vụ hai realm với hai cookie phiên (`SHOP_SESSION`, `ADMIN_SESSION`) trên hai tên miền (SRS 01 mục 4). Spring Session mặc định chỉ có một cấu hình cookie | Kiểm chứng khi tạo khung dự án; có thể cần `HttpSessionIdResolver` tự viết chọn cookie theo tên miền | Chỉ cấu hình bảo mật ở `platform` |

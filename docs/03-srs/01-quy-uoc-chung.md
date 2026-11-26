@@ -32,6 +32,17 @@
 
 **SRS-GEN-02.** Gói `platform` được mọi module dùng cho hạ tầng (bảo mật, xử lý lỗi web), nhưng **không được** import gói của module nghiệp vụ nào.
 
+**SRS-GEN-27. Thư viện backend (Spring Boot 4).** Spring Boot 4 tách auto-config theo từng module, nên phải dùng đúng starter:
+
+- Chính: `spring-boot-starter-webmvc` (thay `spring-boot-starter-web` đã deprecated), `-data-jdbc`, `-jdbc`, `-security`, `-validation`, `-actuator`, `-mail`, `-data-redis`.
+- Flyway: `spring-boot-starter-flyway` + `flyway-database-postgresql`. **Chỉ thêm `flyway-core` thì Flyway không tự chạy.**
+- Spring Session lưu ở Redis: dùng starter Spring Session cho Redis của Boot 4 (tên artifact kiểm khi tạo khung dự án).
+- Spring Modulith qua `spring-modulith-bom`, gồm `starter-core`, `starter-jdbc` (bảng sự kiện), `starter-test`.
+- Test: `spring-boot-starter-test` và test starter riêng cho từng loại test slice (`-webmvc-test`, `-data-jdbc-test`, `-jdbc-test`), `spring-boot-testcontainers`.
+- Kiểm tra kiến trúc: `com.tngtech.archunit:archunit-junit6` (Spring Boot 4 dùng JUnit 6).
+
+Phiên bản chính xác chốt khi tạo khung dự án (SAD mục 4). Spring Boot và Spring Modulith phải là cặp tương thích (VD Boot 4.2 đi với Modulith 2.2).
+
 ## 2. Quy ước API
 
 | Chủ đề | Quy ước |
@@ -45,8 +56,12 @@
 | Enum | `UPPER_SNAKE_CASE`, đúng tên trong BRD: `AWAITING_PAYMENT` |
 | Phân trang trang công khai | `page` (bắt đầu từ 1), `per_page` (mặc định 24, tối đa 48). Response có `page`, `perPage`, `totalItems`, `totalPages`, `items` |
 | Phân trang quản trị | Như trên, `per_page` tối đa 100. Danh sách biến động tồn kho và nhật ký dùng con trỏ: `cursor`, response có `nextCursor` |
-| Kích thước request | Tối đa 1 MB, trừ API tải ảnh (10 MB mỗi file) |
+| Kích thước request | Tối đa 1 MB, trừ API tải ảnh (10 MB mỗi file). Xem SRS-GEN-28 |
 | Bộ mã | UTF-8. Chuỗi tiếng Việt lưu dạng chuẩn hoá Unicode NFC |
+
+**SRS-GEN-28.** Giới hạn tải ảnh phải đặt ở cả hai nơi:
+- Spring: `spring.servlet.multipart.max-file-size=10MB`, `max-request-size=10MB`. Mặc định của Spring là `max-file-size` 1 MB, nên không đặt thì ảnh trên 1 MB bị từ chối.
+- Nginx: `client_max_body_size` khoảng `12m` riêng cho đường dẫn tải ảnh, để dư chỗ cho phần mở rộng của multipart (ADR-012).
 
 **SRS-GEN-03.** Mọi response có header `X-Request-Id` (lấy từ request nếu có, không thì sinh mới). Giá trị này xuất hiện trong log và trong lỗi trả về.
 
@@ -160,12 +175,14 @@ CREATE TABLE <schema>.idempotency_record (
 
 Thuật toán (SAD 7.1):
 
-1. Mở giao dịch. `INSERT` bản ghi `IN_PROGRESS`. Nếu trùng khoá chính (request cùng khoá đang chạy thì `INSERT` chờ request kia commit):
+1. Mở giao dịch. Ghi bản ghi `IN_PROGRESS` bằng `INSERT … ON CONFLICT (key) DO NOTHING RETURNING key`. Request cùng khoá đang chạy thì câu này chờ request kia commit hoặc rollback. Nếu không chèn được dòng nào, `SELECT` bản ghi đã có (READ COMMITTED thấy bản đã commit) và xử lý:
    - `request_hash` khác → 422 `IDEMPOTENCY_KEY_REUSED`.
    - `COMPLETED` → trả lại `http_status` và `response_body` đã lưu.
 2. Thực hiện nghiệp vụ.
 3. Thành công: cập nhật `COMPLETED` cùng response, commit. Lỗi nghiệp vụ (4xx): rollback toàn bộ, kể cả bản ghi, để khách sửa rồi thử lại với cùng khoá.
 4. Tác vụ dọn dẹp xoá bản ghi cũ hơn 24 giờ.
+
+**Không** dùng `INSERT` thường rồi bắt lỗi trùng khoá. Trong PostgreSQL, lỗi trùng khoá **huỷ cả giao dịch**: không đọc lại được kết quả cũ và khách nhận 500, đúng ca cần chống trùng. Có test: hai request cùng khoá gửi song song phải nhận cùng một đơn.
 
 "Người gọi" trong `request_hash` là `customerId` nếu đã đăng nhập, ngược lại là chuỗi cố định `guest`. **Không** dùng mã phiên: khách vãng lai chưa có phiên ở request đầu, và phản hồi tạo phiên có thể mất cùng lúc mất mạng, nên lần gửi lại sẽ khác mã phiên và bị báo nhầm `IDEMPOTENCY_KEY_REUSED`. Khoá là UUID ngẫu nhiên 122 bit nên không đoán được; trả lại kết quả cũ cho khách vãng lai cũng thêm mã đơn vào phiên hiện tại (SRS-ORD-09).
 
@@ -182,6 +199,11 @@ Thuật toán (SAD 7.1):
 ## 7. Giới hạn tần suất (NFR-SEC-03)
 
 Bộ đếm cửa sổ trượt trên Redis, khoá theo IP (lấy từ `X-Forwarded-For` do Nginx đặt, **chỉ tin** khi request đến từ Nginx).
+
+**SRS-GEN-29.** Cách lấy IP thật:
+- Backend đặt `server.forward-headers-strategy=native`. RemoteIpValve của Tomcat mặc định chỉ tin proxy trong dải IP nội bộ, gồm cả mạng Docker.
+- Nginx là lớp ngoài cùng nên **ghi đè** `X-Forwarded-For $remote_addr`, không nối thêm vào giá trị khách gửi.
+- Request từ Storefront render phía máy chủ (mạng nội bộ) không tính vào giới hạn theo IP.
 
 | ID | API | Giới hạn |
 |---|---|---|
@@ -243,7 +265,15 @@ Lưu trong module `settings`, đọc qua `settings.api` (có cache trong bộ nh
 
 **SRS-GEN-17.** Người nghe phải idempotent: chạy lại cùng `eventId` không đổi kết quả. Cách làm: kiểm tra trạng thái trước khi đổi (máy trạng thái), hoặc ràng buộc duy nhất theo `eventId`.
 
-**SRS-GEN-18.** Tác vụ `EventRepublisher` chạy mỗi 1 phút: gửi lại sự kiện chưa hoàn tất cũ hơn 2 phút. Sau 10 lần thất bại, ghi log `ERROR` và tăng metric `events_stuck_total` (không gửi lại nữa cho đến khi người vận hành xử lý). Sự kiện hoàn tất cũ hơn 7 ngày bị xoá.
+**SRS-GEN-18.** Gửi lại sự kiện dùng mô hình trạng thái của Spring Modulith 2.x (ADR-005):
+
+- `spring.modulith.events.republish-outstanding-events-on-restart=false` (mặc định; không bật khi chạy nhiều bản backend).
+- `spring.modulith.events.staleness.published=2m`, `.processing=10m`, `.resubmitted=10m`. Sự kiện kẹt quá thời hạn bị đánh dấu `FAILED`, kể cả sự kiện mất khỏi hàng đợi khi tắt máy. Thêm `spring.task.execution.shutdown.await-termination=true`.
+- Tác vụ `EventRepublisher` (JOB-04) chạy mỗi 1 phút, gọi `FailedEventPublications.resubmit(ResubmissionOptions…withMinAge(2 phút))`. Chỉ gửi lại sự kiện **đã thất bại**, không gửi lại sự kiện đang chờ trong hàng đợi.
+- `spring.modulith.events.resubmission.abandon-after-attempts=10`: sau 10 lần thất bại thì thôi gửi, ghi log `ERROR`, tăng metric `events_stuck_total`, chờ người vận hành xử lý.
+- Sự kiện đã hoàn tất: `spring.modulith.events.completion-mode=ARCHIVE`, tác vụ dọn dẹp xoá bản lưu trữ cũ hơn 7 ngày.
+
+Tên property kiểm lại theo phiên bản Spring Modulith khi tạo khung dự án.
 
 ## 11. Tác vụ nền
 
@@ -268,7 +298,7 @@ Lưu trong module `settings`, đọc qua `settings.api` (có cache trong bộ nh
 
 ## 13. Header bảo mật
 
-Nginx đặt cho mọi response HTML:
+Nginx đặt cho mọi response HTML, **kể cả trang lỗi**: mỗi dòng dùng `add_header … always;`, đặt trong một file `include` dùng chung và include ở mọi `location`. `add_header` khai trong một `location` sẽ xoá hết khai báo ở cấp trên (ADR-012).
 
 | Header | Giá trị |
 |---|---|

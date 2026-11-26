@@ -3,8 +3,8 @@
 | Mục | Nội dung |
 |---|---|
 | Tài liệu | Software Requirements Specification |
-| Phiên bản | 0.1 (nháp) |
-| Trạng thái | Quyết định và bổ sung đã duyệt 25/11/2026, đã cập nhật vào BRD 0.3 |
+| Phiên bản | 0.2 (nháp) |
+| Trạng thái | Quyết định và bổ sung đã duyệt 25/11/2026, đã cập nhật vào BRD 0.3. Bản 0.2: rà soát kỹ thuật 26/11/2026, xem [mục cuối](#rà-soát-kỹ-thuật-26112026) |
 | Phạm vi | MVP = GĐ1 + GĐ2 trong [feature theo module](../feature-theo-module.xlsx). GĐ3, GĐ4 chưa đặc tả |
 | Đầu vào | [BRD](../01-ba/BRD.md), [User story](../01-ba/user-stories.md), [SAD](../02-architecture/SAD.md), [ADR](../02-architecture/adr/README.md) |
 | Cập nhật | 25/11/2026 |
@@ -42,13 +42,14 @@ Các điểm BRD và SAD còn để ngỏ, SRS chọn mặc định sau. Chủ d
 |---|---|---|---|
 | SRS-DEC-01 | Lớp lưu trữ (OPEN-3 của SAD) | Spring Data JDBC cho aggregate, `JdbcClient` cho câu lệnh có điều kiện và bảng đọc. Không dùng JPA | [ADR-014](../02-architecture/adr/ADR-014-spring-data-jdbc.md) |
 | SRS-DEC-02 | Khách vãng lai nhận diện thế nào | Giỏ: cookie `cart_token` 30 ngày. Đơn vừa đặt: lưu trong phiên phía máy chủ | 01, 04, 05 |
-| SRS-DEC-03 | URL sản phẩm khi đổi tên | Tra theo **mã biến thể** ở cuối URL. Phần chữ sai thì 301 sang URL đúng. Không cần bảng chuyển hướng cho sản phẩm | 02 |
+| SRS-DEC-03 | URL sản phẩm khi đổi tên | Tra theo **mã biến thể** ở cuối URL. Phần chữ sai thì chuyển hướng vĩnh viễn sang URL đúng (SRS-DEC-10). Không cần bảng chuyển hướng cho sản phẩm | 02 |
 | SRS-DEC-04 | Lịch sử đơn gồm đơn đặt khi chưa đăng nhập | Truy vấn theo `customer_id` **hoặc** email đã xác thực. Không cần sự kiện `CustomerEmailVerified` | 05 |
 | SRS-DEC-05 | Danh sách lọc theo size ở trang danh mục | Bảng đọc trong `catalog`, cập nhật bằng sự kiện từ `inventory` khi SKU chuyển giữa còn hàng và hết hàng | 02, 03 |
 | SRS-DEC-06 | Thời hạn phiên | Khách: 14 ngày không hoạt động. Quản trị: 30 phút không hoạt động, tối đa 12 giờ | 01 |
 | SRS-DEC-07 | Thông báo từ cổng báo thành công cho giao dịch đã `FAILED` | Ghi nhận thành công (đã trừ tiền thì phải ghi nhận), ghi log cảnh báo | 06 |
 | SRS-DEC-08 | Lưu địa chỉ từ checkout (US-15 #2) | Frontend gọi API sổ địa chỉ sau khi đặt hàng thành công. `ordering` không phụ thuộc `customer` | 05, 07 |
 | SRS-DEC-09 | Đăng ký có tự đăng nhập không (US-24 #1) | **Không.** Tự đăng nhập làm lộ email nào đã có tài khoản, trái RULE-ACC-06 và US-24 #2. Cần sửa US-24 #1 | 07 |
+| SRS-DEC-10 | Mã HTTP của chuyển hướng vĩnh viễn (RULE-ADM-06, US-29 #3, US-46 #2) | **308.** `permanentRedirect()` của Next.js trả 308; công cụ tìm kiếm xử lý 308 như 301. Không viết thêm tầng chuyển hướng riêng chỉ để ra số 301. Duyệt 26/11/2026, đã cập nhật BRD 0.4, user story 0.3 | 02, 10 |
 
 ## Bổ sung so với BRD
 
@@ -72,6 +73,20 @@ SRS cần thêm những thứ sau để đáp ứng đúng user story. Đã duy�
 | Thêm phụ thuộc `inventory → settings` | Ngưỡng "Sắp hết" (`CFG-INV-LOW-STOCK`) |
 | Thêm sự kiện `SkuCreated` (catalog → inventory) và `StockStatusChanged` (inventory → catalog) | Tạo dòng tồn kho cho SKU mới; cập nhật bảng đọc lọc size (SRS-DEC-05) |
 | Bỏ sự kiện `CustomerEmailVerified` | SRS-DEC-04 |
+
+## Rà soát kỹ thuật 26/11/2026
+
+Đối chiếu SRS, SAD, ADR với source thư viện và tài liệu chính thức. Đã duyệt và sửa ở SRS 0.2, SAD 0.4, BRD 0.4, user story 0.3.
+
+| Mức | Thay đổi | Ở đâu |
+|---|---|---|
+| Cao | Ghi khoá idempotency bằng `INSERT … ON CONFLICT DO NOTHING`. Dùng `INSERT` thường thì request trùng nhận lỗi, và lỗi đó huỷ giao dịch, nên khách nhận 500 | SRS-GEN-11, SAD 7.1, ADR-006 |
+| Cao | Chuyển hướng vĩnh viễn trả 308 (SRS-DEC-10). Trang có kiểm slug không được stream (không `loading.tsx`/`Suspense` quanh phần kiểm, không bật `cacheComponents`), nếu không 404 và chuyển hướng vẫn trả 200 | SRS-FE-04, SRS-FE-24, SRS-CAT-06, 07 |
+| Vừa | JUnit 6 và `archunit-junit6` (Spring Boot 4) | 11, SAD 4 |
+| Vừa | Gửi lại sự kiện theo mô hình trạng thái của Spring Modulith 2.x | SRS-GEN-18, ADR-005 |
+| Vừa | Argon2 trên Spring Security 7 cần BouncyCastle | 07 SRS-ACC-01 |
+| Vừa | Không gọi API lúc `next build` | SRS-FE-25 |
+| Thấp | Starter của Spring Boot 4; giới hạn multipart; header chuyển tiếp; header bảo mật `always`; cấu hình Nginx trong Docker; `stock_item` chỉ đổi bằng SQL có điều kiện; `revalidateTag(tag, { expire: 0 })`; lưu ý Dockerfile | SRS-GEN-27, 28, 29, mục 13; ADR-004, 010, 012, 013; SRS-INV-11; SRS-FE-05 |
 
 ## Định nghĩa hoàn thành (Definition of Done)
 
