@@ -28,7 +28,7 @@
 └── docs/
 ```
 
-**SRS-GEN-01.** Cấu trúc bên trong một module theo SAD mục 6.4: `api`, `domain`, `application/port/in`, `application/port/out`, `application/service`, `adapter/in/*`, `adapter/out/*`. Module chỉ có CRUD đơn giản (`content`, `settings`, `audit`, `location`) được gộp `domain` và `application` nhưng vẫn phải có `api` và `adapter`.
+**SRS-GEN-01.** Cấu trúc bên trong một module theo SAD mục 6.4: `api`, `domain`, `application/port/in`, `application/port/out`, `application/service`, `adapter/in/*`, `adapter/out/*`. Module chỉ có CRUD đơn giản (`content`, `settings`, `audit`, `location`) được gộp `domain` và `application` nhưng vẫn phải có `api` và `adapter`. Gói gốc của module chỉ có `package-info.java` khai `@ApplicationModule(allowedDependencies)`; `api` và `api.events` là named interface (SRS-DEC-12). Quy ước chi tiết ở [12-quy-uoc-code](12-quy-uoc-code.md).
 
 **SRS-GEN-02.** Gói `platform` được mọi module dùng cho hạ tầng (bảo mật, xử lý lỗi web), nhưng **không được** import gói của module nghiệp vụ nào.
 
@@ -260,6 +260,8 @@ Lưu trong module `settings`, đọc qua `settings.api` (có cache trong bộ nh
 | `eventId` | UUID v7, dùng để chống xử lý trùng |
 | `occurredAt` | Thời điểm |
 | `actor` | `{ type: CUSTOMER \| STAFF \| SYSTEM \| GATEWAY, id? }`. Sự kiện cho `audit` bắt buộc có |
+
+Nếu module nghe nằm **phía được phụ thuộc** (module phát đã phụ thuộc nó), module nghe khai một interface trong `api.events` của mình và sự kiện của module phát `implements` interface đó. Listener nhận interface, không import kiểu của module phát, nên không có vòng phụ thuộc kiểu (SRS-DEC-11). Áp dụng cho `PaymentSucceeded` và `StockStatusChanged`.
 
 **SRS-GEN-16.** Phát sự kiện bằng `ApplicationEventPublisher` **bên trong** giao dịch của use case. Người nghe dùng `@ApplicationModuleListener` (chạy bất đồng bộ, sau commit, trong giao dịch riêng).
 

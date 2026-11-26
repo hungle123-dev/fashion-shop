@@ -168,7 +168,7 @@ Theo tài liệu VNPay phiên bản 2.1.0. **Phải đối chiếu lại tài li
 
 **SRS-PAY-08. Lần thành công được tính.**
 
-- Đơn chưa có thanh toán `counted`: đặt `counted = true`; các thanh toán `PENDING` khác của đơn → `EXPIRED` (P4); phát `PaymentSucceeded(paymentId, orderId, amount)`.
+- Đơn chưa có thanh toán `counted`: đặt `counted = true`; các thanh toán `PENDING` khác của đơn → `EXPIRED` (P4); phát `PaymentSucceeded(paymentId, orderId, amount)` (implements `ordering.api.events.OrderPaymentSucceeded`, SRS-DEC-11).
 - Đơn đã có thanh toán `counted` (khách trả ở 2 tab): thanh toán này là **trùng**, giữ `counted = false`, chạy ngay P7 với lý do `DUPLICATE_PAYMENT`, phát `DuplicatePaymentRefunding` (RULE-PAY-10, US-51 #5). **Không** phát `PaymentSucceeded`.
 
 ## 8. Đối soát (JOB-02)
@@ -231,7 +231,7 @@ Request `{ "externalRef": "FT2611…", "note": "Chuyển khoản ngày 26/11" }`
 
 | Sự kiện | Người nghe |
 |---|---|
-| `PaymentSucceeded` | ordering |
+| `PaymentSucceeded` (implements `ordering.api.events.OrderPaymentSucceeded`, SRS-DEC-11) | ordering |
 | `DuplicatePaymentRefunding` | notification (SRS-ADD-02) |
 | `RefundSucceeded` | notification, audit |
 | `RefundFailed`, `PaymentNeedsReview`, `ManualRefundRecorded` | audit |

@@ -24,7 +24,7 @@ SAD mục 10.5 nêu chiến lược. File này nói cụ thể cần test gì v�
 
 | ID | Quy tắc |
 |---|---|
-| ARCH-01 | Không có vòng phụ thuộc giữa module; module chỉ dùng gói `api` của module khác (Spring Modulith) |
+| ARCH-01 | Không có vòng phụ thuộc giữa module, tính theo kiểu kể cả kiểu sự kiện (SRS-DEC-11); module chỉ dùng named interface `api`, `api.events` của module khác và chỉ phụ thuộc module đã khai trong `allowedDependencies` (SRS-DEC-12) (Spring Modulith `verify()`) |
 | ARCH-02 | Gói `domain` không import `org.springframework..`, `jakarta.persistence..`, `org.springframework.data..` |
 | ARCH-03 | `application` không import `adapter` |
 | ARCH-04 | `platform` không import gói module nghiệp vụ (SRS-GEN-02) |

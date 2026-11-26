@@ -278,7 +278,7 @@ Mỗi đơn một giao dịch riêng: khoá lại, kiểm tra vẫn `AWAITING_PA
 
 ## 6. Phản ứng với thanh toán (US-18, US-51)
 
-**SRS-ORD-16.** Nghe `PaymentSucceeded(paymentId, orderId, amount)`. Khoá dòng đơn, rồi:
+**SRS-ORD-16.** Nghe `PaymentSucceeded(paymentId, orderId, amount)` qua interface `ordering.api.events.OrderPaymentSucceeded` do ordering khai báo (`eventId`, `orderId`, `paymentId`, `amount`). `PaymentSucceeded` của payment `implements` interface này, nên ordering không phụ thuộc kiểu của payment (SRS-DEC-11). Khoá dòng đơn, rồi:
 
 | Trạng thái đơn | Làm gì |
 |---|---|
