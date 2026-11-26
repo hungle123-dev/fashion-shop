@@ -15,6 +15,7 @@ Mạng chập chờn khiến trình duyệt gửi lại; cổng thanh toán gử
 - `POST /orders` và `POST /orders/{id}/payments` bắt buộc header `Idempotency-Key` (UUID do client sinh mỗi lần bấm).
 - Mỗi module cần idempotency (`ordering`, `payment`) có bảng `idempotency_record (key, request_hash, status, response)` trong schema của mình: cùng key cùng nội dung → trả lại kết quả cũ; cùng key khác nội dung → 422.
 - Bản ghi được **ghi đầu tiên** trong cùng giao dịch với tác dụng chính. Khoá chính chặn request trùng chạy song song; nếu chỉ đọc trước rồi mới làm, hai request đồng thời đều thấy "chưa có".
+- Câu ghi là `INSERT … ON CONFLICT (key) DO NOTHING RETURNING key`. Không chèn được thì `SELECT` bản ghi đã có. Không dùng `INSERT` thường rồi bắt lỗi trùng khoá: trong PostgreSQL lỗi đó huỷ cả giao dịch, không đọc lại được kết quả cũ.
 - IPN được chống trùng bằng `UNIQUE (provider, provider_txn_ref)` và máy trạng thái `Payment` chỉ cho chuyển trạng thái hợp lệ.
 
 ## Phương án đã cân nhắc

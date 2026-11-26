@@ -48,9 +48,18 @@ User story: phần giao diện của US-01 – US-49 · NFR: PERF-03, A11Y-01, U
 
 Phần thay đổi liên tục trên trang có cache (tình trạng size, số món trong giỏ, đã đăng nhập hay chưa) là component chạy trên trình duyệt, tải sau HTML.
 
-**SRS-FE-04.** Trang không tồn tại → trang 404 có ô tìm kiếm và link danh mục. Backend trả `redirectTo` hoặc URL sản phẩm không chuẩn → Next.js trả **301** (US-46 #2, US-29 #3).
+**SRS-FE-04.** Trang không tồn tại → trang 404 có ô tìm kiếm và link danh mục (`notFound()`, HTTP 404 thật). Backend trả `redirectTo` hoặc URL sản phẩm không chuẩn → `permanentRedirect()`, HTTP **308** (SRS-DEC-10, US-46 #2, US-29 #3). Điều kiện để mã HTTP đúng: SRS-FE-24.
 
-**SRS-FE-05. Làm mới cache.** Route `POST /internal/revalidate` của Storefront nhận `{ "tags": [ … ] }`, kiểm tra header `X-Revalidate-Secret`, gọi `revalidateTag` cho từng tag. Nginx không mở `/internal/*` ra ngoài (ADR-012). Backend gọi route này sau commit khi có `CatalogContentChanged`, `ContentChanged`.
+**SRS-FE-05. Làm mới cache.** Route `POST /internal/revalidate` của Storefront nhận `{ "tags": [ … ] }`, kiểm tra header `X-Revalidate-Secret` (so sánh thời gian hằng), gọi `revalidateTag(tag, { expire: 0 })` cho từng tag (Next.js 16 bắt buộc tham số thứ hai; `{ expire: 0 }` để hết hạn ngay khi được gọi từ dịch vụ khác). Nginx không mở `/internal/*` ra ngoài (ADR-012). Backend gọi route này sau commit khi có `CatalogContentChanged`, `ContentChanged`.
+
+**SRS-FE-24. Mã HTTP đúng cho SEO.** Với `/san-pham/[slugCode]`, `/danh-muc/[...path]`, `/trang/[slug]`:
+
+- **Không** đặt `loading.tsx`, và không bọc `<Suspense>` quanh phần gọi API kiểm slug. Khi HTML đã bắt đầu được gửi (stream), `notFound()` và `permanentRedirect()` **không đổi được mã HTTP nữa**: trang vẫn trả 200, chỉ chèn `noindex` hoặc chuyển hướng phía trình duyệt.
+- **Không** bật `cacheComponents` (Cache Components của Next.js 16) cho Storefront. Chế độ này buộc dữ liệu cache ngắn hạn nằm trong `<Suspense>`, gặp đúng vấn đề trên. Dùng cache dữ liệu `fetch` (`next.revalidate`, `next.tags`) như bảng route ở trên.
+- Phần thay đổi liên tục (tình trạng size, giỏ) vẫn là component chạy trên trình duyệt, tải sau HTML.
+- Có test E2E kiểm mã HTTP: URL không tồn tại → 404; URL sản phẩm sai phần chữ, path danh mục cũ → 308.
+
+**SRS-FE-25. Không gọi API lúc build.** `next build` chạy trong CI và khi build image, lúc đó không có backend. Trang có lấy dữ liệu từ API (`/`, `/danh-muc`, `/san-pham`, `/trang`), `sitemap.ts`, `robots.ts` và `generateMetadata` phải gọi `await connection()` (hoặc cách tương đương của phiên bản Next.js đang dùng) để chỉ render khi có request. Không viết `generateStaticParams` gọi API.
 
 ## 3. Hành vi từng màn
 

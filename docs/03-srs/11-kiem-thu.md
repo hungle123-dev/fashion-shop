@@ -6,10 +6,10 @@ SAD mục 10.5 nêu chiến lược. File này nói cụ thể cần test gì v�
 
 | Tầng | Công cụ | Chạy ở | Môi trường |
 |---|---|---|---|
-| Domain | JUnit 5, AssertJ | Mỗi commit | Không Spring, không database |
+| Domain | JUnit 6 (Jupiter, theo Spring Boot 4), AssertJ | Mỗi commit | Không Spring, không database |
 | Module | Spring Modulith `@ApplicationModuleTest`, Testcontainers | Mỗi commit | PostgreSQL, Redis thật trong container |
 | API | MockMvc hoặc `RestClient` + Testcontainers, kiểm tra khớp OpenAPI | Mỗi commit | Ứng dụng đầy đủ, `FakeGateway`, SMTP giả |
-| Kiến trúc | `ApplicationModules.verify()`, ArchUnit | Mỗi commit | |
+| Kiến trúc | `ApplicationModules.verify()`, ArchUnit (`archunit-junit6`) | Mỗi commit | |
 | Frontend | Vitest, Testing Library | Mỗi commit | |
 | E2E | Playwright + axe | Mỗi pull request | Docker Compose đầy đủ, Mailpit, `FakeGateway` |
 | Hiệu năng | Lighthouse CI | Mỗi pull request có đổi Storefront | Bản build production |

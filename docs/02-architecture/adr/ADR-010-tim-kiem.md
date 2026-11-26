@@ -12,7 +12,7 @@ Cần tìm tiếng Việt có dấu và không dấu, lọc theo nhiều thuộc
 
 ## Quyết định
 
-- MVP: PostgreSQL với `unaccent`, `pg_trgm`, chỉ mục GIN; lọc bằng truy vấn trên bảng đọc tối ưu.
+- MVP: PostgreSQL với `pg_trgm`, chỉ mục GIN trên cột `search_text` đã bỏ dấu sẵn; lọc bằng truy vấn trên bảng đọc tối ưu. **Bỏ dấu ở ứng dụng** (NFD, bỏ dấu kết hợp, `đ` → `d`, chữ thường; xem SRS 02 mục 4), cùng một hàm cho dữ liệu và từ khoá. Không dùng `unaccent()` trong chỉ mục vì hàm này không `IMMUTABLE`.
 - Chặng 3: chuyển sang OpenSearch (analyzer tiếng Việt, aggregations cho bộ lọc), đồng bộ qua sự kiện `ProductChanged`.
 - Truy vấn tìm kiếm nằm sau port `ProductSearch` để thay adapter không ảnh hưởng nơi gọi.
 

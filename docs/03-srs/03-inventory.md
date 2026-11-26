@@ -73,6 +73,8 @@ Chỉ module khác gọi, không phải HTTP.
 | `Map<SkuId, StockStatus> statusOf(Collection<SkuId>)` | cart, ordering | SRS-INV-05 |
 | `Map<SkuId, Integer> availableOf(Collection<SkuId>)` | cart | Số khả dụng chính xác |
 
+**SRS-INV-11.** `stock_item` **không** được lưu qua repository Spring Data JDBC. Lưu cả aggregate sẽ `UPDATE` mọi cột, kể cả `reserved` đã đọc trước đó, và ghi đè lần giữ hàng đang chạy song song, dẫn tới bán quá. Mọi thay đổi chỉ đi qua câu SQL có điều kiện ở mục này và SRS-INV-07 (ADR-004).
+
 **Phải** được gọi bên trong giao dịch của người gọi (`Propagation.MANDATORY`). Bốn phương thức đổi tồn kho không tự kiểm tra trùng: `ordering` đảm bảo mỗi chuyển trạng thái đơn chỉ xảy ra một lần (05-ordering SRS-ORD-20).
 
 **SRS-INV-01. Giữ hàng.**
