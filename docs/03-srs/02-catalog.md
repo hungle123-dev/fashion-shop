@@ -39,7 +39,7 @@ CREATE TABLE catalog.category (
   updated_at      timestamptz  NOT NULL DEFAULT now()
 );
 CREATE UNIQUE INDEX category_sibling_slug
-  ON catalog.category (COALESCE(parent_id, '00000000-0000-0000-0000-000000000000'), slug);
+  ON catalog.category (parent_id, slug) NULLS NOT DISTINCT;   -- danh mục gốc (parent_id NULL) cũng không trùng slug; PostgreSQL 15+
 
 CREATE TABLE catalog.category_redirect (
   old_path     varchar(500) PRIMARY KEY,
