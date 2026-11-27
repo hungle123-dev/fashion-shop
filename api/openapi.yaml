@@ -1,0 +1,59 @@
+openapi: 3.1.0
+info:
+  title: Fashion Shop API
+  version: 0.1.0
+  description: |
+    Hợp đồng API, nguồn sự thật cho frontend và backend (ADR-011).
+    Viết dần theo từng lát cắt dọc; quy ước chung ở docs/03-srs/01-quy-uoc-chung.md.
+servers:
+  - url: /
+paths:
+  /api/v1/status:
+    get:
+      operationId: getStatus
+      summary: Trạng thái hệ thống (walking skeleton)
+      tags: [platform]
+      responses:
+        '200':
+          description: Backend chạy và đọc được database
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Status'
+components:
+  schemas:
+    Status:
+      type: object
+      required: [status, database, migrations, time]
+      properties:
+        status:
+          type: string
+          example: UP
+        database:
+          type: string
+          example: PostgreSQL 18.1
+        migrations:
+          type: integer
+          description: Số migration Flyway đã chạy
+        time:
+          type: string
+          format: date-time
+    Problem:
+      description: RFC 9457 Problem Details (SRS 01 mục 3)
+      type: object
+      required: [type, title, status, code]
+      properties:
+        type: { type: string, format: uri }
+        title: { type: string }
+        status: { type: integer }
+        code: { type: string, description: Mã lỗi máy đọc, SRS 01 mục 3.1 }
+        detail: { type: string }
+        requestId: { type: string }
+        errors:
+          type: array
+          items:
+            type: object
+            required: [field, code]
+            properties:
+              field: { type: string }
+              code: { type: string }

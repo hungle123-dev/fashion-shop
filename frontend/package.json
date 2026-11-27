@@ -1,0 +1,13 @@
+{
+  "name": "fashion-shop-frontend",
+  "private": true,
+  "packageManager": "pnpm@10.33.0",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "dev:storefront": "pnpm --filter storefront dev",
+    "dev:admin": "pnpm --filter admin dev",
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -r typecheck",
+    "gen:api": "pnpm --filter @shop/api-client gen"
+  }
+}

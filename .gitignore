@@ -3,3 +3,24 @@
 .~lock.*
 .DS_Store
 Thumbs.db
+
+# Java / Maven
+target/
+hs_err_pid*.log
+replay_pid*.log
+.idea/
+*.iml
+.vscode/
+
+# Node / Next.js
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+.pnpm-store/
+
+# Môi trường (bí mật thật không commit, SRS 01; có .env.example)
+.env
+.env.*
+!.env.example
+infra/certs/
