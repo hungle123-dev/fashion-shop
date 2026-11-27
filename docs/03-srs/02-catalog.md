@@ -190,6 +190,23 @@ Bỏ dấu: chuẩn hoá NFD, bỏ dấu kết hợp, `đ` → `d`, chữ thư�
 | `GET /api/v1/categories/featured` | Danh mục cấp 1, dùng cho gợi ý khi tìm không có kết quả (US-04 #3) |
 | `GET /api/v1/sitemap-entries` | Danh mục hiển thị, biến thể mở được (SRS-CAT-02, trừ `DISCONTINUED`), kèm `updatedAt` |
 
+**Hình dạng `categories/resolve`** (SRS-CAT-07):
+
+```json
+// 200, tìm thấy. breadcrumb tính từ gốc đến chính nó; children là danh mục con đang hiển thị, theo sort_order
+{ "id": "…", "name": "Giày", "path": "nam/giay", "seoTitle": null, "seoDescription": null,
+  "breadcrumb": [ { "name": "Nam", "path": "nam" }, { "name": "Giày", "path": "nam/giay" } ],
+  "children":   [ { "id": "…", "name": "Chạy bộ", "path": "nam/giay/chay-bo" } ] }
+
+// 200, path cũ trong category_redirect
+{ "redirectTo": "/danh-muc/nam/giay" }
+```
+
+- Không thấy, hoặc danh mục (hay tổ tiên) đang ẩn → 404 `NOT_FOUND`.
+- Danh mục đích của chuyển hướng đang ẩn → 404, không trả `redirectTo` (chuyển hướng tới trang 404 không có ích).
+- Thiếu tham số `path` → 400 `VALIDATION_FAILED`.
+- `seoTitle`, `seoDescription` trả nguyên giá trị đã lưu (có thể `null`); giá trị mặc định do frontend dựng (10-frontend SRS-FE-16).
+
 **SRS-CAT-11. Danh sách** (US-01 – 05):
 
 `GET /api/v1/listings?category_path=giay&q=&size=M&size=L&color=BLACK&price_min=500000&price_max=1000000&gender=WOMEN&subcategory=chay-bo&sort=NEWEST&page=1&per_page=24`
