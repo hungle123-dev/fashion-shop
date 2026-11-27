@@ -2,9 +2,10 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import type { ReactNode } from "react";
 import { CategoryMenu } from "@/components/category-menu";
+import { SHOP_NAME } from "@/lib/site";
 
 export const metadata: Metadata = {
-  title: "Fashion Shop",
+  title: SHOP_NAME,
   description: "Cửa hàng thời trang (dự án học tập)",
 };
 

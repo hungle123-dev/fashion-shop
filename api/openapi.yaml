@@ -37,8 +37,81 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/CategoryNode'
+  /api/v1/categories/resolve:
+    get:
+      operationId: resolveCategory
+      summary: Giải path của trang danh mục (SRS-CAT-07)
+      description: |
+        Tìm danh mục theo path hiện tại; không thấy thì tìm path cũ trong bảng chuyển hướng (US-29 #3).
+        Cả hai nhánh trả 200 với hình dạng khác nhau: CategoryFound, hoặc CategoryRedirect để frontend chuyển hướng 308.
+        Danh mục (hay tổ tiên) đang ẩn, đích chuyển hướng đang ẩn, path sai định dạng → 404 (US-01 #3).
+      tags: [catalog]
+      parameters:
+        - name: path
+          in: query
+          required: true
+          description: Path trần, không phân biệt có hay không dấu / ở đầu và cuối. Thiếu hẳn → 400; rỗng hoặc sai định dạng → 404
+          schema: { type: string, example: nam/giay }
+      responses:
+        '200':
+          description: Tìm thấy, hoặc path cũ cần chuyển hướng
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CategoryResolution'
+        '400':
+          description: Thiếu tham số path (VALIDATION_FAILED)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Không có danh mục hiển thị ở path này (NOT_FOUND)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
 components:
   schemas:
+    CategoryResolution:
+      description: Kết quả giải path danh mục. Phân biệt hai nhánh bằng sự có mặt của redirectTo
+      oneOf:
+        - $ref: '#/components/schemas/CategoryFound'
+        - $ref: '#/components/schemas/CategoryRedirect'
+    CategoryFound:
+      type: object
+      required: [id, name, path, breadcrumb, children]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string, example: Giày }
+        path: { type: string, example: nam/giay, description: Path trần }
+        seoTitle: { type: string, description: Bỏ khỏi body khi chưa đặt; frontend dựng giá trị mặc định (SRS-FE-16) }
+        seoDescription: { type: string, description: Bỏ khỏi body khi chưa đặt }
+        breadcrumb:
+          type: array
+          description: Từ gốc tới chính danh mục này (US-01 #6)
+          items:
+            $ref: '#/components/schemas/CategoryLink'
+        children:
+          type: array
+          description: Danh mục con đang hiển thị, theo thứ tự anh em; children của từng con luôn rỗng
+          items:
+            $ref: '#/components/schemas/CategoryNode'
+    CategoryRedirect:
+      type: object
+      required: [redirectTo]
+      additionalProperties: false
+      properties:
+        redirectTo:
+          type: string
+          example: /danh-muc/nam/giay-chay-bo
+          description: URL trang đầy đủ (có tiền tố /danh-muc/), frontend dùng thẳng để chuyển hướng
+    CategoryLink:
+      type: object
+      required: [name, path]
+      properties:
+        name: { type: string, example: Nam }
+        path: { type: string, example: nam, description: Path trần }
     CategoryNode:
       description: Một nút của cây danh mục hiển thị (SRS 02 mục API)
       type: object

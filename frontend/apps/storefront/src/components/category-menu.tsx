@@ -1,6 +1,7 @@
 import type { CategoryNode } from "@shop/api-client";
 import Link from "next/link";
 import { apiGet } from "@/lib/api";
+import { categoryHref } from "@/lib/site";
 
 // Menu danh mục đủ các cấp, theo thứ tự admin đặt (US-01 #1). Render phía máy chủ để máy tìm kiếm đọc được link.
 // Cache 60 giây + tag "category-tree": backend làm mới qua /internal/revalidate khi danh mục đổi (SRS-FE-05).
@@ -41,7 +42,7 @@ function CategoryList({ nodes }: { nodes: CategoryNode[] }) {
     <ul>
       {nodes.map((node) => (
         <li key={node.id}>
-          <Link href={`/danh-muc/${node.path}`}>{node.name}</Link>
+          <Link href={categoryHref(node.path)}>{node.name}</Link>
           {node.children.length > 0 && <CategoryList nodes={node.children} />}
         </li>
       ))}

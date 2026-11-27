@@ -42,10 +42,69 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/categories/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Giải path của trang danh mục (SRS-CAT-07)
+         * @description Tìm danh mục theo path hiện tại; không thấy thì tìm path cũ trong bảng chuyển hướng (US-29 #3).
+         *     Cả hai nhánh trả 200 với hình dạng khác nhau: CategoryFound, hoặc CategoryRedirect để frontend chuyển hướng 308.
+         *     Danh mục (hay tổ tiên) đang ẩn, đích chuyển hướng đang ẩn, path sai định dạng → 404 (US-01 #3).
+         */
+        get: operations["resolveCategory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description Kết quả giải path danh mục. Phân biệt hai nhánh bằng sự có mặt của redirectTo */
+        CategoryResolution: components["schemas"]["CategoryFound"] | components["schemas"]["CategoryRedirect"];
+        CategoryFound: {
+            /** Format: uuid */
+            id: string;
+            /** @example Giày */
+            name: string;
+            /**
+             * @description Path trần
+             * @example nam/giay
+             */
+            path: string;
+            /** @description Bỏ khỏi body khi chưa đặt; frontend dựng giá trị mặc định (SRS-FE-16) */
+            seoTitle?: string;
+            /** @description Bỏ khỏi body khi chưa đặt */
+            seoDescription?: string;
+            /** @description Từ gốc tới chính danh mục này (US-01 */
+            breadcrumb: components["schemas"]["CategoryLink"][];
+            /** @description Danh mục con đang hiển thị, theo thứ tự anh em; children của từng con luôn rỗng */
+            children: components["schemas"]["CategoryNode"][];
+        };
+        CategoryRedirect: {
+            /**
+             * @description URL trang đầy đủ (có tiền tố /danh-muc/), frontend dùng thẳng để chuyển hướng
+             * @example /danh-muc/nam/giay-chay-bo
+             */
+            redirectTo: string;
+        };
+        CategoryLink: {
+            /** @example Nam */
+            name: string;
+            /**
+             * @description Path trần
+             * @example nam
+             */
+            path: string;
+        };
         /** @description Một nút của cây danh mục hiển thị (SRS 02 mục API) */
         CategoryNode: {
             /** Format: uuid */
@@ -129,6 +188,47 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CategoryNode"][];
+                };
+            };
+        };
+    };
+    resolveCategory: {
+        parameters: {
+            query: {
+                /** @description Path trần, không phân biệt có hay không dấu / ở đầu và cuối. Thiếu hẳn → 400; rỗng hoặc sai định dạng → 404 */
+                path: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Tìm thấy, hoặc path cũ cần chuyển hướng */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryResolution"];
+                };
+            };
+            /** @description Thiếu tham số path (VALIDATION_FAILED) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Không có danh mục hiển thị ở path này (NOT_FOUND) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
