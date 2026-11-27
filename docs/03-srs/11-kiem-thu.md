@@ -10,6 +10,7 @@ SAD mục 10.5 nêu chiến lược. File này nói cụ thể cần test gì v�
 | Module | Spring Modulith `@ApplicationModuleTest`, Testcontainers | Mỗi commit | PostgreSQL, Redis thật trong container |
 | API | MockMvc hoặc `RestClient` + Testcontainers, kiểm tra khớp OpenAPI | Mỗi commit | Ứng dụng đầy đủ, `FakeGateway`, SMTP giả |
 | Kiến trúc | `ApplicationModules.verify()`, ArchUnit (`archunit-junit6`) | Mỗi commit | |
+| Secret, định dạng | gitleaks, Spotless qua git hook lefthook; chạy lại trong CI (HOOK-01, SCAN-01) | Mỗi commit trên máy dev, và CI | |
 | Frontend | Vitest, Testing Library | Mỗi commit | |
 | E2E | Playwright + axe | Mỗi pull request | Docker Compose đầy đủ, Mailpit, `FakeGateway` |
 | Hiệu năng | Lighthouse CI | Mỗi pull request có đổi Storefront | Bản build production |
@@ -31,6 +32,9 @@ SAD mục 10.5 nêu chiến lược. File này nói cụ thể cần test gì v�
 | ARCH-05 | Mọi public method của service quản trị có `@PreAuthorize` (SRS-ADM-02) |
 | ARCH-06 | Chỉ `ordering` gọi các phương thức đổi tồn kho của `inventory.api` (SRS-ORD-20) |
 | ARCH-07 | Chỉ `GatewayResultHandler` đổi trạng thái `Payment` theo kết quả cổng (SRS-PAY-07) |
+| ARCH-16 | Annotation nằm đúng tầng: controller chỉ ở `adapter.in.web`, listener sự kiện chỉ ở `adapter.in.event`, `@Scheduled` chỉ ở `adapter.in.scheduler` (SRS-DEC-13, [SRS 12 mục 13](12-quy-uoc-code.md#13-kiểm-tra-tự-động)) |
+
+ARCH-08 – 15 nằm ở [SRS 12 mục 13](12-quy-uoc-code.md#13-kiểm-tra-tự-động), chờ duyệt. Duyệt xong mới chép sang đây.
 
 ## 3. Kịch bản bắt buộc
 
