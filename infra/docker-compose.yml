@@ -46,7 +46,8 @@ services:
       POSTGRES_PASSWORD: ${DB_PASSWORD:?đặt trong infra/.env}
       TZ: UTC
     ports:
-      - "5432:5432"
+      # Chỉ mở trên máy mình (loopback), không lộ ra mạng LAN/Wi-Fi; redis, mailpit cũng vậy
+      - "127.0.0.1:5432:5432"
     volumes:
       # postgres:18 đổi thư mục dữ liệu: gắn /var/lib/postgresql (ADR-013)
       - pgdata:/var/lib/postgresql
@@ -58,7 +59,7 @@ services:
   redis:
     image: redis:8
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
@@ -67,7 +68,7 @@ services:
   mailpit:
     image: axllent/mailpit:v1.27
     ports:
-      - "8025:8025"
+      - "127.0.0.1:8025:8025"
 
 volumes:
   pgdata:
