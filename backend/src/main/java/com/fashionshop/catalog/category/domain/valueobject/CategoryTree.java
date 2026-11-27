@@ -9,23 +9,33 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 
 /**
  * Cây danh mục mà khách thấy (US-01 #1, #3). Luật hiển thị nằm ở đây chứ không ở SQL, vì adapter không chứa luật
  * nghiệp vụ (SRS-CODE-17, ngoại lệ "đọc có luật nghiệp vụ").
  *
- * <p>{@code final class} thay vì {@code record} vì sẽ giữ chỉ mục nội bộ (tìm theo path, id ở lát C2), là ngoại lệ đã
- * ghi ở SRS-CODE-11.
+ * <p>{@code final class} thay vì {@code record} vì giữ chỉ mục nội bộ theo id và path, là ngoại lệ đã ghi ở
+ * SRS-CODE-11. Chỉ mục dựng từ các nút đã vào cây, nên mọi truy vấn tự bỏ qua danh mục ẩn và cả nhánh dưới nó.
  */
 public final class CategoryTree implements ValueObject {
 
     private static final Locale VIETNAMESE = Locale.of("vi");
 
     private final List<CategoryNode> roots;
+    private final Map<CategoryId, CategoryNode> nodesById = new HashMap<>();
+    private final Map<CategoryPath, CategoryNode> nodesByPath = new HashMap<>();
 
     private CategoryTree(List<CategoryNode> roots) {
         this.roots = List.copyOf(roots);
+        roots.forEach(this::index);
+    }
+
+    private void index(CategoryNode node) {
+        nodesById.put(node.outline().id(), node);
+        nodesByPath.put(node.outline().path(), node);
+        node.children().forEach(this::index);
     }
 
     /**
@@ -78,6 +88,36 @@ public final class CategoryTree implements ValueObject {
 
     public List<CategoryNode> roots() {
         return roots;
+    }
+
+    /** Danh mục ở path này, nếu nó và mọi tổ tiên đang hiển thị (SRS-CAT-07, US-01 #3). */
+    public Optional<CategoryOutline> findByPath(CategoryPath path) {
+        return Optional.ofNullable(nodesByPath.get(path)).map(CategoryNode::outline);
+    }
+
+    /** Như {@link #findByPath}, theo id. Dùng để kiểm đích của chuyển hướng còn hiển thị không. */
+    public Optional<CategoryOutline> findById(CategoryId id) {
+        return Optional.ofNullable(nodesById.get(id)).map(CategoryNode::outline);
+    }
+
+    /** Từ gốc tới chính nó (US-01 #6). Rỗng nếu danh mục không có trong cây. */
+    public List<CategoryOutline> breadcrumbOf(CategoryId id) {
+        List<CategoryOutline> path = new ArrayList<>();
+        @Nullable CategoryNode current = nodesById.get(id);
+        while (current != null) {
+            path.addFirst(current.outline());
+            CategoryId parentId = current.outline().parentId();
+            current = parentId == null ? null : nodesById.get(parentId);
+        }
+        return List.copyOf(path);
+    }
+
+    /** Danh mục con đang hiển thị, đã sắp theo thứ tự anh em. Rỗng nếu danh mục không có trong cây. */
+    public List<CategoryOutline> childrenOf(CategoryId id) {
+        @Nullable CategoryNode node = nodesById.get(id);
+        return node == null
+                ? List.of()
+                : node.children().stream().map(CategoryNode::outline).toList();
     }
 
     @Override

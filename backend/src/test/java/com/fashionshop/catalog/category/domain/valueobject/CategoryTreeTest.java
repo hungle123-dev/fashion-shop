@@ -3,6 +3,7 @@ package com.fashionshop.catalog.category.domain.valueobject;
 import static com.fashionshop.catalog.category.fixtures.CategoryFixtures.aChild;
 import static com.fashionshop.catalog.category.fixtures.CategoryFixtures.aRoot;
 import static com.fashionshop.catalog.category.fixtures.CategoryFixtures.anOutline;
+import static com.fashionshop.catalog.category.fixtures.CategoryFixtures.categoryId;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
@@ -97,6 +98,66 @@ class CategoryTreeTest {
     @Test
     void cay_rong_khi_chua_co_danh_muc() {
         assertThat(CategoryTree.from(List.of()).roots()).isEmpty();
+    }
+
+    // --- Truy vấn cho giải URL danh mục (lát C2, SRS-CAT-07) ---
+
+    private static final List<CategoryOutline> NAM_GIAY_CHAY_BO = List.of(
+            aRoot(1, "Nam", "nam"),
+            aChild(2, 1, "Giày", "nam/giay"),
+            anOutline(3, 2, "Chạy bộ", "nam/giay/chay-bo", 1, true),
+            anOutline(4, 2, "Bóng đá", "nam/giay/bong-da", 0, true),
+            anOutline(5, 2, "Sandal", "nam/giay/sandal", 2, false),
+            anOutline(6, null, "Nữ", "nu", 1, false),
+            aChild(7, 6, "Đầm", "nu/dam"));
+
+    @Test
+    void tim_theo_path_danh_muc_dang_hien_thi() {
+        CategoryTree tree = CategoryTree.from(NAM_GIAY_CHAY_BO);
+
+        assertThat(tree.findByPath(new CategoryPath("nam/giay")))
+                .map(CategoryOutline::id)
+                .contains(categoryId(2));
+    }
+
+    @Test
+    void US01_AC3_tim_theo_path_tra_rong_khi_chinh_no_hoac_to_tien_dang_an() {
+        CategoryTree tree = CategoryTree.from(NAM_GIAY_CHAY_BO);
+
+        assertThat(tree.findByPath(new CategoryPath("nam/giay/sandal"))).isEmpty(); // chính nó ẩn
+        assertThat(tree.findByPath(new CategoryPath("nu"))).isEmpty(); // chính nó ẩn
+        assertThat(tree.findByPath(new CategoryPath("nu/dam"))).isEmpty(); // cha ẩn
+        assertThat(tree.findByPath(new CategoryPath("khong-co"))).isEmpty();
+    }
+
+    @Test
+    void tim_theo_id_tra_rong_khi_danh_muc_an() {
+        CategoryTree tree = CategoryTree.from(NAM_GIAY_CHAY_BO);
+
+        assertThat(tree.findById(categoryId(3))).isPresent();
+        assertThat(tree.findById(categoryId(7))).isEmpty(); // cha "Nữ" ẩn
+    }
+
+    @Test
+    void US01_AC6_breadcrumb_tu_goc_toi_chinh_no() {
+        CategoryTree tree = CategoryTree.from(NAM_GIAY_CHAY_BO);
+
+        assertThat(tree.breadcrumbOf(categoryId(3)))
+                .extracting(CategoryOutline::name)
+                .containsExactly("Nam", "Giày", "Chạy bộ");
+        assertThat(tree.breadcrumbOf(categoryId(1)))
+                .extracting(CategoryOutline::name)
+                .containsExactly("Nam");
+    }
+
+    @Test
+    void danh_muc_con_chi_gom_con_dang_hien_thi_va_da_sap() {
+        CategoryTree tree = CategoryTree.from(NAM_GIAY_CHAY_BO);
+
+        assertThat(tree.childrenOf(categoryId(2)))
+                .extracting(CategoryOutline::name)
+                .containsExactly("Bóng đá", "Chạy bộ");
+        assertThat(tree.childrenOf(categoryId(3))).isEmpty();
     }
 
     private static List<String> namesOf(List<CategoryNode> nodes) {

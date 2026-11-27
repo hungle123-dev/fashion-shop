@@ -60,6 +60,17 @@ class CategoryReadJdbcAdapterIT {
         assertThat(adapter.findAllOutlines()).isEmpty();
     }
 
+    @Test
+    void tim_chuyen_huong_theo_path_cu() {
+        insert(categoryId(1).value(), null, "Giày", "giay-chay-bo", "giay-chay-bo", 0, 0, true, null, null);
+        jdbc.sql("INSERT INTO catalog.category_redirect (old_path, category_id) VALUES ('giay-chay', :id)")
+                .param("id", categoryId(1).value())
+                .update();
+
+        assertThat(adapter.findRedirect(new CategoryPath("giay-chay"))).contains(categoryId(1));
+        assertThat(adapter.findRedirect(new CategoryPath("khong-co"))).isEmpty();
+    }
+
     private void insert(
             UUID id,
             @Nullable UUID parentId,

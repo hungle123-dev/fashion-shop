@@ -1,6 +1,7 @@
 package com.fashionshop.api;
 
 import com.fashionshop.TestcontainersConfiguration;
+import java.util.List;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
@@ -9,6 +10,7 @@ import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTe
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.client.RestTestClient;
 
 /** Cây danh mục qua HTTP với ứng dụng đầy đủ: migration catalog → adapter → domain → controller (lát C1). */
@@ -34,7 +36,8 @@ class CategoryApiIT {
     @AfterEach
     void xoaDuLieu() {
         // Server chạy ở luồng khác nên test không rollback được, phải tự xoá. Một câu là đủ: khoá ngoại NO ACTION
-        // (mặc định) được kiểm ở cuối câu lệnh, lúc đó cả cha lẫn con đã cùng bị xoá
+        // (mặc định) được kiểm ở cuối câu lệnh, lúc đó cả cha lẫn con đã cùng bị xoá. category_redirect tự xoá theo
+        // (ON DELETE CASCADE)
         jdbc.sql("DELETE FROM catalog.category").update();
     }
 
@@ -85,6 +88,69 @@ class CategoryApiIT {
                 .isEqualTo("Nam")
                 .jsonPath("$[0].children.length()")
                 .isEqualTo(0);
+    }
+
+    // --- categories/resolve (lát C2, SRS-CAT-07) ---
+
+    @Test
+    void resolve_tra_danh_muc_kem_breadcrumb_va_con() {
+        insert(NAM, null, "Nam", "nam", 0, 0, true);
+        insert(GIAY, NAM, "Giày", "nam/giay", 1, 0, true);
+        insert(CHAY_BO, GIAY, "Chạy bộ", "nam/giay/chay-bo", 2, 0, true);
+
+        client.get()
+                .uri("/api/v1/categories/resolve?path={path}", "nam/giay")
+                .exchange()
+                .expectStatus()
+                .isOk()
+                .expectBody()
+                .jsonPath("$.id")
+                .isEqualTo(GIAY.toString())
+                .jsonPath("$.breadcrumb[*].name")
+                .isEqualTo(List.of("Nam", "Giày"))
+                .jsonPath("$.children[0].path")
+                .isEqualTo("nam/giay/chay-bo")
+                .jsonPath("$.seoTitle")
+                .doesNotExist();
+    }
+
+    @Test
+    void US29_AC3_path_cu_tra_redirect_to_path_moi() {
+        insert(GIAY, null, "Giày chạy bộ", "giay-chay-bo", 0, 0, true);
+        addRedirect("giay-chay", GIAY);
+
+        client.get()
+                .uri("/api/v1/categories/resolve?path={path}", "giay-chay")
+                .exchange()
+                .expectStatus()
+                .isOk()
+                .expectBody()
+                .json("""
+                        { "redirectTo": "/danh-muc/giay-chay-bo" }""", JsonCompareMode.STRICT);
+    }
+
+    @Test
+    void US01_AC3_danh_muc_an_tra_404_not_found() {
+        insert(NU, null, "Nữ", "nu", 0, 0, false);
+        insert(DAM, NU, "Đầm", "nu/dam", 1, 0, true);
+
+        client.get()
+                .uri("/api/v1/categories/resolve?path={path}", "nu/dam")
+                .exchange()
+                .expectStatus()
+                .isNotFound()
+                .expectHeader()
+                .contentType("application/problem+json")
+                .expectBody()
+                .jsonPath("$.code")
+                .isEqualTo("NOT_FOUND");
+    }
+
+    private void addRedirect(String oldPath, UUID categoryId) {
+        jdbc.sql("INSERT INTO catalog.category_redirect (old_path, category_id) VALUES (:oldPath, :categoryId)")
+                .param("oldPath", oldPath)
+                .param("categoryId", categoryId)
+                .update();
     }
 
     private void insert(

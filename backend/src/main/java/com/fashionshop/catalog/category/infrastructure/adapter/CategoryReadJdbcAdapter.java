@@ -8,6 +8,7 @@ import com.fashionshop.catalog.category.domain.valueobject.CategorySeo;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -31,6 +32,15 @@ class CategoryReadJdbcAdapter implements CategoryReadPort {
         return jdbc.sql(SELECT_ALL_OUTLINES)
                 .query((row, rowNumber) -> toOutline(row))
                 .list();
+    }
+
+    @Override
+    public Optional<CategoryId> findRedirect(CategoryPath oldPath) {
+        return jdbc.sql("SELECT category_id FROM catalog.category_redirect WHERE old_path = :oldPath")
+                .param("oldPath", oldPath.value())
+                .query(UUID.class)
+                .optional()
+                .map(CategoryId::new);
     }
 
     private static CategoryOutline toOutline(ResultSet row) throws SQLException {
