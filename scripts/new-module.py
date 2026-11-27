@@ -1,8 +1,14 @@
 #!/usr/bin/env python3
-"""Sinh khung module backend theo SRS 12 mục 2.1 (đầy đủ) hoặc mục 15 (--crud). SRS-CODE-35.
+"""Sinh khung module và context backend theo SRS 12 mục 2 (SRS-CODE-35).
 
-Dùng:  python scripts/new-module.py <ten-module> [--crud] [--deps catalog,inventory]
-Khi khuôn ở SRS 12 mục 2 hoặc 15 đổi, sửa script này trong cùng commit.
+Dùng:
+  python scripts/new-module.py <module> --context <context> [--deps catalog,inventory]   # module mới + context đầu
+  python scripts/new-module.py <module> --context <context>                              # thêm context vào module
+
+Sinh 10 gói mặc định của một context, mỗi gói một package-info (@NullMarked); ba gói công khai có thêm
+@NamedInterface (SRS-CODE-05). Gói persistence, mapper, event, scheduler, config, uidto tạo tay khi dùng tới, nhớ
+thêm package-info @NullMarked (SRS-CODE-03, ARCH-22). Không dùng cho common. Khi khuôn ở SRS 12 mục 2 đổi, sửa
+script này trong cùng commit.
 """
 import argparse
 import datetime
@@ -17,13 +23,23 @@ JAVA = ROOT / "backend/src/main/java/com/fashionshop"
 TEST = ROOT / "backend/src/test/java/com/fashionshop"
 MIGRATION = ROOT / "backend/src/main/resources/db/migration"
 
-FULL = ["domain", "application/port/in", "application/port/out", "application/service",
-        "adapter/in/web", "adapter/in/module", "adapter/out/persistence"]
-CRUD = ["core", "adapter/in/web", "adapter/in/module", "adapter/out/persistence"]
+# Gói mặc định của một context -> vai trò named interface (None nếu là nội bộ)
+CONTEXT_PACKAGES = {
+    "domain/model": None,
+    "domain/valueobject": None,
+    "domain/event": "event",
+    "domain/exception": None,
+    "application/port/driving": "driving",
+    "application/port/driven": None,
+    "application/service": None,
+    "application/dto": "dto",
+    "infrastructure/restapi": None,
+    "infrastructure/adapter": None,
+}
 
 
-def pkg(module: str, sub: str = "") -> str:
-    return "com.fashionshop." + module + ("." + sub.replace("/", ".") if sub else "")
+def pkg(*parts: str) -> str:
+    return ".".join(["com.fashionshop", *[p.replace("/", ".") for p in parts if p]])
 
 
 def write(path: pathlib.Path, text: str) -> None:
@@ -34,51 +50,38 @@ def write(path: pathlib.Path, text: str) -> None:
     print("  +", path.relative_to(ROOT))
 
 
-def main() -> None:
-    p = argparse.ArgumentParser()
-    p.add_argument("name")
-    p.add_argument("--crud", action="store_true", help="module CRUD đơn giản (SRS 12 mục 15)")
-    p.add_argument("--deps", default="", help="module phụ thuộc, cách nhau dấu phẩy (khớp SAD 6.2)")
-    a = p.parse_args()
-    if not re.fullmatch(r"[a-z]+", a.name):
-        sys.exit("Tên module chỉ gồm chữ thường a-z.")
-    if (JAVA / a.name).exists():
-        sys.exit(f"Module {a.name} đã có.")
-    deps = ['"shared"'] + [f'"{d.strip()} :: api"' for d in a.deps.split(",") if d.strip()]
-    cls = a.name.capitalize()
+def package_info(package: str, named_interface: str | None) -> str:
+    if named_interface is None:
+        return f"@NullMarked\npackage {package};\n\nimport org.jspecify.annotations.NullMarked;\n"
+    return (f'@NamedInterface("{named_interface}")\n@NullMarked\npackage {package};\n\n'
+            "import org.jspecify.annotations.NullMarked;\nimport org.springframework.modulith.NamedInterface;\n")
 
-    write(JAVA / a.name / "package-info.java", f"""/** Module {a.name}. Phụ thuộc phải khớp SAD 6.2 (SRS-CODE-04). */
-@ApplicationModule(displayName = "{cls}", allowedDependencies = {{{", ".join(deps)}}})
+
+def create_module(module: str, deps: list[str]) -> None:
+    cls = module.capitalize()
+    allowed = ", ".join(['"common"'] + [f'"{d} :: *"' for d in deps])
+    write(JAVA / module / "package-info.java", f"""/** Module {module}. Phụ thuộc phải khớp SAD 6.2 (SRS-CODE-04). */
+@ApplicationModule(displayName = "{cls}", allowedDependencies = {{{allowed}}})
 @NullMarked
-package {pkg(a.name)};
+package {pkg(module)};
 
 import org.jspecify.annotations.NullMarked;
 import org.springframework.modulith.ApplicationModule;
 """)
-    for sub, iface in (("api", "api"), ("api/events", "events")):
-        write(JAVA / a.name / sub / "package-info.java", f"""@NamedInterface("{iface}")
-@NullMarked
-package {pkg(a.name, sub)};
-
-import org.jspecify.annotations.NullMarked;
-import org.springframework.modulith.NamedInterface;
-""")
-    for sub in (CRUD if a.crud else FULL):
-        write(JAVA / a.name / sub / "package-info.java", f"""@NullMarked
-package {pkg(a.name, sub)};
-
-import org.jspecify.annotations.NullMarked;
-""")
-    stamp = datetime.datetime.now().strftime("%Y%m%d%H%M")
-    write(MIGRATION / a.name / f"V{stamp}__tao_schema_{a.name}.sql", f"CREATE SCHEMA {a.name};\n")
-    write(TEST / a.name / f"{cls}ModuleIT.java", f"""package {pkg(a.name)};
+    if (MIGRATION / module).exists():
+        print(f"  = Đã có thư mục migration {module}, không sinh migration tạo schema.")
+    else:
+        stamp = datetime.datetime.now().strftime("%Y%m%d%H%M")
+        write(MIGRATION / module / f"V{stamp}__tao_schema_{module}.sql", f"CREATE SCHEMA IF NOT EXISTS {module};\n")
+        print(f"  ! Migration tiếp theo của {module} phải có thời điểm lớn hơn {stamp} (Flyway cấm trùng version).")
+    write(TEST / module / f"{cls}ModuleIT.java", f"""package {pkg(module)};
 
 import com.fashionshop.TestcontainersConfiguration;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Import;
 import org.springframework.modulith.test.ApplicationModuleTest;
 
-@ApplicationModuleTest
+@ApplicationModuleTest(extraIncludes = "common")  // bean Clock, IdGenerator, DomainEventPublisher (SRS 12 mục 12)
 @Import(TestcontainersConfiguration.class)
 class {cls}ModuleIT {{
 
@@ -86,12 +89,41 @@ class {cls}ModuleIT {{
     void module_khoi_dong_duoc() {{}}
 }}
 """)
+
+
+def create_context(module: str, context: str) -> None:
+    if (JAVA / module / context).exists():
+        sys.exit(f"Context {module}.{context} đã có.")
+    for sub, role in CONTEXT_PACKAGES.items():
+        named = f"{context}-{role}" if role else None
+        write(JAVA / module / context / sub / "package-info.java", package_info(pkg(module, context, sub), named))
+
+
+def main() -> None:
+    p = argparse.ArgumentParser()
+    p.add_argument("module")
+    p.add_argument("--context", required=True, help="tên context con (SRS-CODE-36)")
+    p.add_argument("--deps", default="", help="module phụ thuộc, cách nhau dấu phẩy (khớp SAD 6.2), chỉ khi tạo module")
+    a = p.parse_args()
+    for name in (a.module, a.context):
+        if not re.fullmatch(r"[a-z]+", name):
+            sys.exit("Tên module, context chỉ gồm chữ thường a-z.")
+    if a.module == "common" or a.context in ("shared", "common"):
+        sys.exit("Không dùng script cho common, và không đặt context tên shared/common (SRS 12 SRS-CODE-01, 35).")
+    deps = [d.strip() for d in a.deps.split(",") if d.strip()]
+    if (JAVA / a.module).exists():
+        if deps:
+            sys.exit("Module đã có: sửa allowedDependencies trong package-info.java của module, không dùng --deps.")
+    else:
+        create_module(a.module, deps)
+    create_context(a.module, a.context)
+
     # Định dạng file vừa sinh theo Palantir (FMT-01) thay vì đoán cách nó xuống dòng
     backend = ROOT / "backend"
     mvnw = str(backend / ("mvnw.cmd" if os.name == "nt" else "mvnw"))
-    files = f".*fashionshop.{a.name}.*java"  # "." khớp cả / và \
+    files = f".*fashionshop.{a.module}.*java"  # "." khớp cả / và \
     subprocess.run([mvnw, "-q", "-B", "spotless:apply", f"-DspotlessFiles={files}"], cwd=backend, check=True)
-    print("Xong. Bước tiếp: viết domain/use case, rồi chạy ./mvnw test (ARCH-01..16).")
+    print("Xong. Bước tiếp: viết domain, use case; chạy ./mvnw test (ARCH-01..23).")
 
 
 if __name__ == "__main__":

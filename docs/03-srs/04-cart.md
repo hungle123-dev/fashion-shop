@@ -71,7 +71,7 @@ Mọi API sửa giỏ trả về giỏ đầy đủ như `GET`.
 
 | Trường | Cách tính |
 |---|---|
-| `unitPrice` | Giá hiện tại của biến thể từ `catalog.api` |
+| `unitPrice` | Giá hiện tại của biến thể, qua `SkuQueryUseCase` của `catalog.product` |
 | `previousPrice` | Chỉ có khi `last_seen_price ≠ unitPrice` (US-12 #1). Sau khi trả response, cập nhật `last_seen_price = unitPrice` để thông báo chỉ hiện một lần |
 | `maxQuantity` | `min(CFG-CART-MAX-QTY-PER-SKU, available)` |
 | `issues` | `OUT_OF_STOCK` (available = 0, US-12 #2), `QTY_EXCEEDS_AVAILABLE` (US-12 #3), `DISCONTINUED` (ngừng bán hoặc không còn hiển thị, US-12 #4, RULE-CART-05) |
@@ -98,7 +98,7 @@ Thêm thành công **không** đổi tồn kho (US-10 #1).
 
 ## 5. Gộp giỏ khi đăng nhập (US-13, RULE-CART-06)
 
-**SRS-CART-07.** `customer` gọi `cart.api.mergeGuestCart(guestToken, customerId)` ngay sau khi đăng nhập thành công, trong cùng request:
+**SRS-CART-07.** `customer` gọi `MergeGuestCartUseCase` của `cart.cart` (lệnh `MergeGuestCartCommand(guestToken, customerId)`) ngay sau khi đăng nhập thành công, trong cùng request:
 
 1. Không có giỏ khách → không làm gì.
 2. Với mỗi dòng giỏ khách: cộng vào giỏ tài khoản; cắt số lượng ở `CFG-CART-MAX-QTY-PER-SKU` (US-13 #2). **Không** cắt theo khả dụng ở bước này (giỏ sẽ tự báo `issues`).

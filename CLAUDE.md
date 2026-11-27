@@ -6,7 +6,7 @@ Hướng dẫn cho Claude Code khi làm việc trong repo này. Đọc hết tr�
 
 **fashion-shop**: website thương mại điện tử thời trang, dự án học tập cá nhân, một người phát triển.
 
-- Kiến trúc: **modular monolith**, DDD, hexagonal (SAD, ADR-001, ADR-002).
+- Kiến trúc: **modular monolith**, DDD, hexagonal theo khuôn A1A: module chia context con, mỗi context có `domain` / `application` / `infrastructure` (SAD 6.4, ADR-001, ADR-015).
 - Backend: Java 25, Spring Boot 4.2, Spring Modulith 2.2, Spring Data JDBC (không JPA), Flyway, PostgreSQL 18, Redis 8.
 - Frontend: pnpm workspace, Next.js 16, React 19, TypeScript. Hai app `storefront` (SSR, SEO) và `admin` (client-side).
 - Hạ tầng: Docker Compose, Nginx làm cổng vào duy nhất, HTTPS bằng mkcert.
@@ -30,10 +30,12 @@ Người dùng đang trong giai đoạn **học và thực hành**. Mặc địn
 api/openapi.yaml          Hợp đồng API (OpenAPI 3.1)
 backend/                  Spring Boot, Maven Wrapper
   src/main/java/com/fashionshop/
-    shared/               Kiểu dùng chung: ErrorCode, DomainException, IdGenerator (module OPEN)
-    platform/             Hạ tầng: time, web (Problem Details, requestId), security
-    settings/             Module CRUD mẫu (SRS 12 mục 15)
-    catalog/              Module đầy đủ (SRS 12 mục 2.1), đang làm
+    common/               Nền dùng chung (module OPEN): domain (shared kernel Java thuần), id, time, web, security, messaging, revalidation, media, html
+    settings/setting/     Module một context (SRS 12 mục 15), sẽ tạo lại
+    catalog/category/     Context cây danh mục (SRS 12 mục 2.2), sẽ tạo lại; sau có product/, listing/
+    <module>/<context>/   domain/{model,valueobject,event,exception}
+                          application/{port/driving,port/driven,service,dto}
+                          infrastructure/{restapi,persistence,adapter,mapper,event,scheduler,config}
   src/main/resources/db/migration/<module>/   Migration Flyway theo module
 frontend/                 apps/storefront, apps/admin, packages/ui, packages/api-client
 infra/                    docker-compose.yml, nginx/, .env.example, certs/ (gitignored)
@@ -48,7 +50,7 @@ Thứ tự đọc khi làm một tính năng: **SRS của module** (`docs/03-srs
 
 - **Code và tài liệu phải khớp.** Muốn làm khác tài liệu: sửa tài liệu trước hoặc trong **cùng commit**, ghi lý do vào commit message.
 - Không tự đặt ra yêu cầu nghiệp vụ. Thiếu thông tin thì hỏi hoặc ghi rõ là giả định.
-- Mã lỗi: chỉ dùng mã có trong `shared/ErrorCode` (khớp SRS 01 mục 3.1).
+- Mã lỗi: chỉ dùng mã có trong `common.domain.error.ErrorCode` (khớp SRS 01 mục 3.1).
 
 ## 5. Lệnh thường dùng
 
@@ -71,18 +73,20 @@ docker compose logs -f <service>
 docker compose down                 # giữ volume; "down -v" XOÁ dữ liệu
 
 # Module mới
-python scripts/new-module.py <ten> [--crud] [--deps a,b]   # --deps phải khớp SAD 6.2
+python scripts/new-module.py <module> --context <context> [--deps a,b]   # --deps phải khớp SAD 6.2
 ```
 
 ## 6. Quy ước bắt buộc
 
 Chi tiết ở SRS 12. Những điểm hay vi phạm:
 
-- **Kiến trúc** được kiểm bằng test (ARCH-01..16): `domain` không import Spring/JDBC/Jackson; module khác chỉ thấy gói `api`; class trong `adapter` để package-private; không `@Autowired` trên field; `@Transactional` chỉ ở `application.service` (hoặc `…Service` trong `core` của module CRUD).
+- **Kiến trúc** được kiểm bằng test (ARCH-01..23, 7 luật ở SRS 12 mục 3.1): `domain` chỉ dùng JDK, `org.jspecify` + `common.domain`; `application` không dùng `infrastructure`; context khác chỉ được gọi qua `application.port.driving` + `application.dto` và nghe `domain.event`, từ `infrastructure` của bên gọi (bên gọi khai port `driven` riêng); chữ ký use case không lộ kiểu domain; service, adapter, controller, listener, job để package-private; không `@Autowired` trên field; `@Transactional` chỉ ở `application.service`.
+- **Lỗi**: mỗi lỗi nghiệp vụ một class trong `domain/exception`, kế thừa `DomainException(ErrorCode, ...)`.
+- **Sự kiện**: aggregate `registerEvent`, service `publishAll(aggregate.pullDomainEvents())`. Sự kiện ngược chiều phụ thuộc thì phía phát tự chuyển tiếp (SRS-DEC-11).
 - **Thời gian**: không gọi `Instant.now()` trong domain, nhận `Clock` từ ngoài. Lưu UTC.
 - **ID**: UUIDv7 qua `IdGenerator`.
-- **Lỗi**: chỉ một exception nghiệp vụ `DomainException(ErrorCode, ...)`; response lỗi theo RFC 9457.
-- **Migration**: tên `V<yyyyMMddHHmm>__<mo_ta>.sql`, mỗi module một thư mục. **Migration đã chạy ở bất kỳ đâu thì không sửa**, muốn đổi thì tạo migration mới. Mỗi lát cắt chỉ thêm bảng nó dùng.
+- **Response lỗi** theo RFC 9457, một handler chung ở `common.web`.
+- **Migration**: tên `V<yyyyMMddHHmm>__<mo_ta>.sql`, mỗi module một thư mục và một schema cùng tên (`common` cho nền). **Migration đã chạy ở bất kỳ đâu thì không sửa**, muốn đổi thì tạo migration mới. Mỗi lát cắt chỉ thêm bảng nó dùng.
 - **Lát cắt dọc**: mỗi tính năng đi đủ migration → domain (+ unit test, TDD) → port/service → adapter → controller (+ IT) → OpenAPI → frontend.
 - **Format**: Spotless (Palantir), xuống dòng LF (`.gitattributes`).
 - **Bí mật**: chỉ trong `infra/.env` (gitignored). `.env.example` chỉ chứa tên biến và giá trị mẫu. Không đặt giá trị trong ngoặc kép (Spring đọc file này dạng `.properties`).
@@ -123,7 +127,9 @@ Cách ghi:
 
 ## 10. Trạng thái hiện tại
 
-- Tài liệu (BRD, SAD, ADR-001..014, SRS 1.0) đã duyệt.
-- Walking skeleton xong, chạy thật end-to-end qua Docker Compose, CI xanh.
-- **Lát C1 của catalog (cây danh mục) xong**: migration `category` → domain `CategoryOutline`, `CategoryTree` → `CategoryService` → `JdbcCategoryReadModel` → `GET /api/v1/categories/tree` (khách gọi được) → OpenAPI → menu trong layout storefront (cache 60 giây + tag `category-tree`). Đã chạy thật qua Docker Compose. Chưa có dữ liệu mẫu: thêm danh mục bằng SQL tay cho tới khi có màn quản trị.
-- Tiếp theo: **lát C2, trang danh mục**: `GET /api/v1/categories/resolve` (SRS-CAT-07: tìm theo path, 308 cho path cũ, 404 khi ẩn, breadcrumb) và trang `/danh-muc/[...path]`. Link danh mục trên menu trả 404 cho tới khi xong C2.
+- Tài liệu đã duyệt: BRD, SAD 0.7, ADR-001..015 (ADR-015 khuôn A1A thay ADR-002), SRS 1.0 cùng SRS 12 bản 2.0 và SRS-DEC-17 (27/11/2026, sau bốn vòng rà soát).
+- **Code backend và toàn bộ migration đã xoá (27/11/2026)** để làm lại từ đầu theo khuôn A1A. Còn giữ `pom.xml`, `mvnw`, `Dockerfile`, `application.yml`; frontend giữ nguyên (menu danh mục gọi `GET /api/v1/categories/tree`). Code cũ xem ở commit `11f9e62` nếu cần tham khảo, không chép lại khuôn cũ.
+- Tiếp theo, sau khi tài liệu được duyệt:
+  1. Walking skeleton theo khuôn mới: `common` (mục 2.4, 2.5 SRS 12), migration schema `common`, test kiến trúc ARCH-01..23, `GET /api/v1/status`.
+  2. Lát C1 `catalog.category`: `GET /api/v1/categories/tree`.
+  3. Lát C2: `GET /api/v1/categories/resolve` (SRS-CAT-07) và trang `/danh-muc/[...path]`.

@@ -93,18 +93,19 @@ Khớp mục 6.4 BRD, cộng P6 (SRS-ADD-05).
 
 **SRS-PAY-03.**
 
-1. `ordering.api.canAccess(orderNumber, phiên)` sai → 404.
-2. `ordering.api.findForPayment`: đơn phải `AWAITING_PAYMENT` và `now < paymentDeadline`. Sai → 409 `ORDER_NOT_PAYABLE`.
+1. `OrderQueryUseCase.canAccess(orderNumber, requester)` của ordering sai → 404.
+2. `OrderQueryUseCase.findForPayment`: đơn phải `AWAITING_PAYMENT` và `now < paymentDeadline`. Sai → 409 `ORDER_NOT_PAYABLE`.
 3. Đơn đã có thanh toán `counted` → 409 `ORDER_NOT_PAYABLE` (đã trả, đang chờ cập nhật đơn).
 4. Tạo `Payment` `PENDING`: `amount = total`, `expires_at = paymentDeadline`, `txn_ref = <orderNumber>P<n>` với `n` là số lần thứ mấy của đơn (RULE-PAY-04 cho thử lại không giới hạn trong thời gian giữ hàng).
-5. Gọi `PaymentGateway.createCheckout(...)` lấy URL. Đây chỉ là tạo URL có ký, không gọi mạng với VNPay.
+5. Gọi `PaymentGatewayPort.createCheckout(...)` lấy URL. Đây chỉ là tạo URL có ký, không gọi mạng với VNPay.
 
 Response `201`: `{ "paymentId": "…", "redirectUrl": "https://sandbox.vnpayment.vn/...", "expiresAt": "…" }`.
 
 ## 4. Port và adapter
 
 ```java
-public interface PaymentGateway {
+// payment.payment.application.port.driven; hiện thực: PaymentGatewayVnpayAdapter, PaymentGatewayFakeAdapter
+public interface PaymentGatewayPort {
   CheckoutRedirect createCheckout(CheckoutRequest r);        // URL thanh toán
   GatewayResult parseNotification(Map<String,String> params); // kiểm chữ ký + đọc kết quả
   GatewayResult query(PaymentRef p);                          // đối soát
@@ -144,7 +145,7 @@ Theo tài liệu VNPay phiên bản 2.1.0. **Phải đối chiếu lại tài li
 | 1 | Chữ ký hợp lệ | `{"RspCode":"97","Message":"Invalid signature"}`, không đổi gì (US-18 #6) |
 | 2 | Tìm thấy `payment` theo `vnp_TxnRef` | `{"RspCode":"01","Message":"Order not found"}` |
 | 3 | `vnp_Amount / 100 = payment.amount` | Đặt `needs_review = true`, `review_reason = AMOUNT_MISMATCH`, phát `PaymentNeedsReview`. Trả `{"RspCode":"04","Message":"Invalid amount"}` (RULE-PAY-07, US-18 #5) |
-| 4 | Áp kết quả qua `GatewayResultHandler` (SRS-PAY-07) | |
+| 4 | Áp kết quả qua `ApplyGatewayResultUseCase` (SRS-PAY-07) | |
 
 Áp lần đầu: `{"RspCode":"00","Message":"Confirm Success"}`. Đã áp trước đó: `{"RspCode":"02","Message":"Order already confirmed"}`. Lỗi không lường trước: `{"RspCode":"99","Message":"Unknown error"}` để VNPay gửi lại.
 
@@ -156,7 +157,7 @@ Theo tài liệu VNPay phiên bản 2.1.0. **Phải đối chiếu lại tài li
 
 ## 7. Áp kết quả thanh toán
 
-**SRS-PAY-07.** `GatewayResultHandler.apply(payment, result)` là **đường duy nhất** đổi trạng thái thanh toán theo kết quả của cổng. IPN, trang giả lập, đối soát đều gọi nó. Chạy trong một giao dịch, sau khi khoá theo SRS-PAY-02:
+**SRS-PAY-07.** `ApplyGatewayResultUseCase` (hiện thực `ApplyGatewayResultService`; luật áp từng trường hợp nằm trong phương thức của aggregate `Payment`) là **đường duy nhất** đổi trạng thái thanh toán theo kết quả của cổng. IPN, trang giả lập, đối soát đều gọi nó. Chạy trong một giao dịch, sau khi khoá theo SRS-PAY-02:
 
 | `result.outcome` | Trạng thái hiện tại | Làm gì |
 |---|---|---|
@@ -168,7 +169,7 @@ Theo tài liệu VNPay phiên bản 2.1.0. **Phải đối chiếu lại tài li
 
 **SRS-PAY-08. Lần thành công được tính.**
 
-- Đơn chưa có thanh toán `counted`: đặt `counted = true`; các thanh toán `PENDING` khác của đơn → `EXPIRED` (P4); phát `PaymentSucceeded(paymentId, orderId, amount)` (implements `ordering.api.events.OrderPaymentSucceeded`, SRS-DEC-11).
+- Đơn chưa có thanh toán `counted`: đặt `counted = true`; các thanh toán `PENDING` khác của đơn → `EXPIRED` (P4); phát `PaymentSucceeded(paymentId, orderId, amount)`. Listener của payment nghe chính sự kiện này và gọi `ConfirmOrderPaymentUseCase` của ordering (SRS-DEC-11, 05-ordering SRS-ORD-16).
 - Đơn đã có thanh toán `counted` (khách trả ở 2 tab): thanh toán này là **trùng**, giữ `counted = false`, chạy ngay P7 với lý do `DUPLICATE_PAYMENT`, phát `DuplicatePaymentRefunding` (RULE-PAY-10, US-51 #5). **Không** phát `PaymentSucceeded`.
 
 ## 8. Đối soát (JOB-02)
@@ -178,7 +179,7 @@ Theo tài liệu VNPay phiên bản 2.1.0. **Phải đối chiếu lại tài li
 - `PENDING` tạo cách đây hơn 5 phút, hoặc
 - `EXPIRED` cập nhật trong 24 giờ qua, `query_count < 5`
 
-Gọi `PaymentGateway.query`, rồi `GatewayResultHandler.apply`. Cập nhật `last_query_at`, `query_count`. Khi thanh toán chuyển sang `EXPIRED` (vì bất cứ lý do gì) thì đặt lại `query_count = 0`, để thanh toán từng bị hỏi nhiều lần lúc còn `PENDING` vẫn được đối soát sau khi hết hạn. `PENDING` đã quá `expires_at` 30 phút mà cổng báo `NOT_FOUND` hoặc chưa thanh toán → `EXPIRED` (P4). Mục đích: bắt thanh toán thành công mà IPN không đến (SAD AR-3).
+Gọi `PaymentGatewayPort.query`, rồi `ApplyGatewayResultUseCase`. Cập nhật `last_query_at`, `query_count`. Khi thanh toán chuyển sang `EXPIRED` (vì bất cứ lý do gì) thì đặt lại `query_count = 0`, để thanh toán từng bị hỏi nhiều lần lúc còn `PENDING` vẫn được đối soát sau khi hết hạn. `PENDING` đã quá `expires_at` 30 phút mà cổng báo `NOT_FOUND` hoặc chưa thanh toán → `EXPIRED` (P4). Mục đích: bắt thanh toán thành công mà IPN không đến (SAD AR-3).
 
 ## 9. Hoàn tiền
 
@@ -196,7 +197,7 @@ Gọi `PaymentGateway.query`, rồi `GatewayResultHandler.apply`. Cập nhật `
 **SRS-PAY-12. Gửi hoàn tiền (JOB-03).** Mỗi 1 phút, lấy `refund` `PENDING` có `next_attempt_at ≤ now`, `FOR UPDATE SKIP LOCKED`:
 
 1. Nếu `attempts > 0`: **trước khi gửi lại**, hỏi cổng xem lần trước đã hoàn chưa (`query`). Đã hoàn → coi như thành công. Điều này cộng với `UNIQUE (payment_id)` đảm bảo chỉ hoàn một lần (US-40 #4).
-2. Gọi `PaymentGateway.refund`.
+2. Gọi `PaymentGatewayPort.refund`.
 3. Kết quả:
 
 | Kết quả | Refund | Payment | Sự kiện |
@@ -231,7 +232,8 @@ Request `{ "externalRef": "FT2611…", "note": "Chuyển khoản ngày 26/11" }`
 
 | Sự kiện | Người nghe |
 |---|---|
-| `PaymentSucceeded` (implements `ordering.api.events.OrderPaymentSucceeded`, SRS-DEC-11) | ordering |
-| `DuplicatePaymentRefunding` | notification (SRS-ADD-02) |
-| `RefundSucceeded` | notification, audit |
-| `RefundFailed`, `PaymentNeedsReview`, `ManualRefundRecorded` | audit |
+| `PaymentSucceeded` | ordering (payment tự chuyển tiếp sang `ConfirmOrderPaymentUseCase`, SRS-DEC-11) |
+| `DuplicatePaymentRefunding(orderId, paymentId, amount)` | notification (SRS-ADD-02) |
+| `RefundSucceeded(orderId, paymentId, refundId, amount)` | notification (không gửi audit: hoàn tiền tự động là việc của hệ thống; hoàn thủ công đã có `ManualRefundRecorded`) |
+| `RefundFailed`, `PaymentNeedsReview` | Không ai nghe ở MVP: trạng thái đã lưu trên `Payment` và hiện ở danh sách cần xử lý (US-40 #2). Không implements `AuditableEvent` vì luôn do cổng hoặc hệ thống gây ra |
+| `ManualRefundRecorded`, `PaymentReviewResolved` (implements `AuditableEvent`) | audit: nhân viên hoàn thủ công, xử lý thanh toán cần kiểm tra |

@@ -162,9 +162,9 @@ CREATE TABLE content.page (
 | `PUT /api/admin/v1/banners/order` | `CONTENT_MANAGE` | `{ "ids": [ … ] }` theo thứ tự mới (US-41 #2) |
 | `GET/POST /api/admin/v1/pages`, `PUT/DELETE /api/admin/v1/pages/{id}` | `CONTENT_MANAGE` | CRUD, đổi trạng thái qua trường `status` |
 
-**SRS-ADM-11.** Lưu banner gọi `MediaStore.attach` cho hai ảnh (SRS-GEN-25). Lưu banner, trang tĩnh → phát `ContentChanged(tags)` để làm mới cache Storefront (`home`, `page:<slug>`, `sitemap`). Trang chủ còn có thời hạn cache 60 giây để banner tự hiện, tự ẩn theo lịch. Cả hai đảm bảo thay đổi hiện trong 1 phút (US-41 #3).
+**SRS-ADM-11.** Lưu banner gọi `MediaStore.attach` cho hai ảnh (SRS-GEN-25). Lưu banner, trang tĩnh → phát `BannerChanged`, `PageChanged` (implements `CacheTagsChanged`, 01 SRS-GEN-30) để làm mới cache Storefront (`home`, `page:<id>`, `sitemap`). Trang chủ còn có thời hạn cache 60 giây để banner tự hiện, tự ẩn theo lịch. Cả hai đảm bảo thay đổi hiện trong 1 phút (US-41 #3).
 
-**SRS-ADM-12. Lọc HTML** (US-42 #2, NFR-SEC-04). Hiện thực ở `platform.html.HtmlSanitizer` (SRS-GEN-26), dùng cho cả trang tĩnh và mô tả sản phẩm. Dùng OWASP Java HTML Sanitizer, lọc **khi lưu**. Chỉ giữ:
+**SRS-ADM-12. Lọc HTML** (US-42 #2, NFR-SEC-04). Hiện thực ở `common.html.HtmlSanitizer` (SRS-GEN-26), dùng cho cả trang tĩnh và mô tả sản phẩm. Dùng OWASP Java HTML Sanitizer, lọc **khi lưu**. Chỉ giữ:
 
 | Thẻ | Thuộc tính |
 |---|---|
@@ -198,8 +198,17 @@ CREATE INDEX ON audit.audit_entry (actor_id, occurred_at DESC);
 CREATE INDEX ON audit.audit_entry (entity_type, entity_id);
 ```
 
-**SRS-ADM-13.** Sự kiện cần ghi nhật ký hiện thực interface `AuditableEvent` (trong `shared`): `actor`, `action`, `entityType`, `entityId`, `entityLabel`, `changes`. `audit` nghe interface này, ghi một dòng, bỏ qua nếu `source_event_id` đã có (US-45 #1).
+**SRS-ADM-13.** Sự kiện cần ghi nhật ký hiện thực interface `AuditableEvent` (trong `common.domain.event`): `actor`, `action`, `entityType`, `entityId`, `entityLabel`, `changes`. `audit` nghe interface này, ghi một dòng, bỏ qua nếu `source_event_id` đã có (US-45 #1). **Chỉ ghi khi `actor.type = STAFF`** (thao tác của nhân viên, kể cả đăng nhập thất bại với `actor.id` rỗng); sự kiện cùng loại do khách, hệ thống, cổng thanh toán gây ra thì bỏ qua. Nhờ vậy một sự kiện như `OrderCancelled` implements `AuditableEvent` một lần, không phải tách loại theo người làm.
 
-**SRS-ADM-14.** Phải ghi: mọi thao tác sửa dữ liệu trên trang quản trị ở các module catalog, inventory, ordering (thao tác của nhân viên), payment (hoàn thủ công, xử lý cần kiểm tra), content, settings, staff; cộng đăng nhập quản trị thành công và thất bại. `changes` chỉ gồm trường thay đổi; **che** trường nhạy cảm (`passwordHash`, `totpSecret`, token).
+**SRS-ADM-14.** Phải ghi: mọi thao tác sửa dữ liệu trên trang quản trị ở các module catalog, inventory, ordering (thao tác của nhân viên), payment (hoàn thủ công, xử lý cần kiểm tra), content, settings, staff; cộng đăng nhập quản trị thành công và thất bại (sự kiện `StaffSignedIn`, `StaffSignInFailed` của `staff`, implements `AuditableEvent`). `changes` chỉ gồm trường thay đổi; **che** trường nhạy cảm (`passwordHash`, `totpSecret`, token).
 
 **SRS-ADM-15.** `GET /api/admin/v1/audit?actor_id=&entity_type=&from=&to=&cursor=` (quyền `AUDIT_VIEW`, US-45 #2). Không có API sửa, xoá; role database của ứng dụng không có quyền `UPDATE`, `DELETE` trên schema `audit` (US-45 #3, SRS-GEN-24).
+
+## 6. Sự kiện phát ra
+
+| Sự kiện | Module | Người nghe |
+|---|---|---|
+| `StaffInvited` | staff | notification (email mời) |
+| `StaffInvited`, `StaffInvitationAccepted`, `StaffRolesChanged`, `StaffLocked`, `StaffUnlocked`, `StaffTotpReset`, `StaffSignedIn`, `StaffSignInFailed` (implements `AuditableEvent`) | staff | audit |
+| `SettingChanged(code, oldValue, newValue)` (implements `AuditableEvent`) | settings | audit |
+| `BannerChanged`, `PageChanged` (implements `AuditableEvent`, `CacheTagsChanged`) | content | audit, `common.revalidation` |

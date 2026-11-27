@@ -14,9 +14,12 @@ spring:
     password: ${DB_PASSWORD:shop}
   flyway:
     # Mỗi module một thư mục db/migration/<module> (SRS-GEN-23); Flyway quét đệ quy.
+    # Schema common do Flyway tạo, chứa bảng lịch sử Flyway (create-schemas mặc định true).
     locations: classpath:db/migration
-    schemas: platform
-    create-schemas: true
+    default-schema: common
+  jackson:
+    # Bỏ trường null, giữ mảng rỗng (SRS 12 SRS-CODE-19)
+    default-property-inclusion: non_null
   data:
     redis:
       host: ${REDIS_HOST:localhost}
@@ -25,9 +28,23 @@ spring:
     timeout: 14d
   modulith:
     events:
+      # SRS-GEN-18: bảng event_publication, event_publication_archive do migration của common tạo.
       jdbc:
+        schema: common
         schema-initialization:
-          enabled: true
+          enabled: false
+      completion-mode: archive
+      republish-outstanding-events-on-restart: false
+      staleness:
+        published: 2m
+        processing: 10m
+        resubmitted: 10m
+      resubmission:
+        abandon-after-attempts: 10
+  task:
+    execution:
+      shutdown:
+        await-termination: true
   servlet:
     multipart:
       max-file-size: 10MB

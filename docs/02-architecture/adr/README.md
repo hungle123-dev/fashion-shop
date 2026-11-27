@@ -5,7 +5,7 @@ Mỗi file ghi một quyết định: bối cảnh, quyết định, phương á
 | ADR | Quyết định | Trạng thái |
 |---|---|---|
 | [ADR-001](ADR-001-modular-monolith.md) | Modular monolith thay vì microservices | Đã chấp nhận (27/11/2026) |
-| [ADR-002](ADR-002-hexagonal-va-kiem-tra-ranh-gioi.md) | Hexagonal trong từng module, ranh giới kiểm tra bằng test | Đã chấp nhận (27/11/2026) |
+| [ADR-002](ADR-002-hexagonal-va-kiem-tra-ranh-gioi.md) | Hexagonal trong từng module, ranh giới kiểm tra bằng test | Bị thay thế bởi ADR-015 |
 | [ADR-003](ADR-003-postgresql-schema-theo-module.md) | PostgreSQL, mỗi module một schema | Đã chấp nhận (27/11/2026) |
 | [ADR-004](ADR-004-giu-hang-bang-cap-nhat-co-dieu-kien.md) | Giữ hàng bằng cập nhật có điều kiện trong giao dịch | Đã chấp nhận (27/11/2026) |
 | [ADR-005](ADR-005-outbox-chua-dung-broker.md) | Transactional outbox bằng Spring Modulith, chưa dùng message broker | Đã chấp nhận (27/11/2026) |
@@ -18,3 +18,4 @@ Mỗi file ghi một quyết định: bối cảnh, quyết định, phương á
 | [ADR-012](ADR-012-nginx-cung-origin.md) | Nginx làm điểm vào, Storefront và API cùng origin | Đã chấp nhận (27/11/2026) |
 | [ADR-013](ADR-013-trien-khai.md) | Triển khai: Docker Compose cục bộ, một máy chủ ảo cho demo | Đã chấp nhận (27/11/2026) |
 | [ADR-014](ADR-014-spring-data-jdbc.md) | Spring Data JDBC thay vì JPA | Đã chấp nhận (27/11/2026) |
+| [ADR-015](ADR-015-cau-truc-module-theo-context.md) | Module chia context con, mỗi context là một hình lục giác (khuôn A1A) | Đã chấp nhận (27/11/2026) |

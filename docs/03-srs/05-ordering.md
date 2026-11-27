@@ -182,17 +182,17 @@ Báo giá không giữ hàng, không lưu gì.
 |---|---|---|
 | 1 | Định dạng các trường (01-quy-uoc-chung mục 8), `lines` 1 – `CFG-CART-MAX-LINES` dòng, không trùng SKU, `quantity` 1 – `CFG-CART-MAX-QTY-PER-SKU` (RULE-CHK-01) | 400 `VALIDATION_FAILED`, lỗi theo trường (US-14 #3) |
 | 2 | `termsAccepted = true` (RULE-CHK-09) | 400 `TERMS_NOT_ACCEPTED` (US-14 #5) |
-| 3 | `wardCode` thuộc `provinceCode` (`location.api`) | 400 `VALIDATION_FAILED` |
-| 4 | Mọi SKU tồn tại và đang bán (`catalog.api`) | 409 `PRODUCT_NOT_PURCHASABLE`, kèm SKU |
+| 3 | `wardCode` thuộc `provinceCode` (`DivisionQueryUseCase` của `location.division`) | 400 `VALIDATION_FAILED` |
+| 4 | Mọi SKU tồn tại và đang bán (`SkuQueryUseCase` của `catalog.product`) | 409 `PRODUCT_NOT_PURCHASABLE`, kèm SKU |
 | 5 | Tính tiền theo SRS-ORD-04. `total ≠ expectedTotal` | 409 `PRICE_CHANGED`, body có báo giá mới đầy đủ (US-16 #4) |
 | 6 | COD và `total > CFG-PAY-COD-MAX` | 409 `COD_LIMIT_EXCEEDED` |
-| 7 | `inventory.reserve` | 409 `INSUFFICIENT_STOCK`, `errors` liệt kê từng SKU thiếu và số còn (US-17 #3) |
+| 7 | `inventory.reserve` | `ReserveStockUseCase` trả `Insufficient` → ordering ném `InsufficientStockException` của mình → 409 `INSUFFICIENT_STOCK`, `errors` liệt kê từng SKU thiếu và số còn (US-17 #3) |
 
 **SRS-ORD-06.** Khách đã đăng nhập: `customer_id` lấy từ phiên, `email` **lấy từ tài khoản** (bỏ qua email gửi lên, US-15 #1).
 
 **SRS-ORD-07. Giao dịch đặt hàng** theo SAD 7.1: ghi idempotency → kiểm tra → giữ hàng → sinh mã đơn → lưu đơn, dòng, lịch sử → phát sự kiện → cập nhật idempotency → commit.
 
-**SRS-ORD-08. Mã đơn** (RULE-ORD-01): `SH` + `yyMMdd` theo giờ Việt Nam + 5 ký tự ngẫu nhiên từ bảng 32 ký tự `23456789ABCDEFGHJKLMNPQRSTUVWXYZ` (bỏ `0 O 1 I` cho dễ đọc), dùng `SecureRandom`. Trùng `UNIQUE` thì sinh lại, tối đa 5 lần (dùng savepoint để không huỷ cả giao dịch).
+**SRS-ORD-08. Mã đơn** (RULE-ORD-01): `SH` + `yyMMdd` theo giờ Việt Nam + 5 ký tự ngẫu nhiên từ bảng 32 ký tự `23456789ABCDEFGHJKLMNPQRSTUVWXYZ` (bỏ `0 O 1 I` cho dễ đọc), dùng `SecureRandom`. Trùng `UNIQUE` thì sinh lại, tối đa 5 lần (dùng savepoint để không huỷ cả giao dịch; cách đặt savepoint: SRS 12 SRS-CODE-18).
 
 **SRS-ORD-09.** Sau commit: thêm `orderNumber` vào `recentOrderNumbers` của phiên (tạo phiên nếu chưa có, SRS-GEN-05). Response `201`:
 
@@ -278,25 +278,26 @@ Mỗi đơn một giao dịch riêng: khoá lại, kiểm tra vẫn `AWAITING_PA
 
 ## 6. Phản ứng với thanh toán (US-18, US-51)
 
-**SRS-ORD-16.** Nghe `PaymentSucceeded(paymentId, orderId, amount)` qua interface `ordering.api.events.OrderPaymentSucceeded` do ordering khai báo (`eventId`, `orderId`, `paymentId`, `amount`). `PaymentSucceeded` của payment `implements` interface này, nên ordering không phụ thuộc kiểu của payment (SRS-DEC-11). Khoá dòng đơn, rồi:
+**SRS-ORD-16.** Nhận `PaymentSucceeded(paymentId, orderId, amount)` qua use case `ConfirmOrderPaymentUseCase` với `ConfirmOrderPaymentCommand(eventId, orderId, paymentId, amount)`. Payment nghe chính sự kiện của mình rồi gọi use case này (phía phát chuyển tiếp), nên ordering không phụ thuộc kiểu của payment (SRS-DEC-11). Use case idempotent theo `eventId` (SRS-GEN-17). Khoá dòng đơn, rồi:
 
 | Trạng thái đơn | Làm gì |
 |---|---|
 | `AWAITING_PAYMENT` | T3 (kể cả khi đã quá hạn nhưng JOB-01 chưa chạy: tiền đã trả thì nhận) |
-| `CANCELLED`, lý do `PAYMENT_TIMEOUT`, `restored_after_timeout = false` | Thử T13. Gọi `inventory.reserve` bên trong một **savepoint**; thiếu hàng → quay về savepoint (bỏ các dòng đã giữ), giữ `CANCELLED`, phát `LatePaymentRejected(paymentId, orderId, reason = OUT_OF_STOCK)`, rồi commit (US-51 #1, #2) |
+| `CANCELLED`, lý do `PAYMENT_TIMEOUT`, `restored_after_timeout = false` | Thử T13. Gọi `inventory.reserve` bên trong một **savepoint** (SRS 12 SRS-CODE-18); thiếu hàng → quay về savepoint (bỏ các dòng đã giữ), giữ `CANCELLED`, phát `LatePaymentRejected(paymentId, orderId, reason = OUT_OF_STOCK)`, rồi commit (US-51 #1, #2) |
 | `CANCELLED`, lý do khác | Phát `LatePaymentRejected(reason = ORDER_CANCELLED)` (US-23 #5) |
 | `PLACED` trở đi, `paid_payment_id = paymentId` | Đã xử lý rồi, bỏ qua (sự kiện lặp) |
 | `PLACED` trở đi, `paid_payment_id` khác | Không xảy ra vì payment tự xử lý thanh toán trùng (06-payment SRS-PAY-09). Ghi log `ERROR` |
 
 `LatePaymentRejected` làm payment hoàn tiền và notification gửi email giải thích (SRS-ADD-02).
 
-## 7. ordering.api cho module khác
+## 7. Use case cho module khác (`ordering.order`)
 
-| Phương thức | Gọi bởi | Trả về |
+| Use case | Gọi bởi | Trả về |
 |---|---|---|
-| `Optional<OrderForPayment> findForPayment(String orderNumber)` | payment | `orderId`, `orderNumber`, `status`, `total`, `paymentDeadline`, `email`, `fullName` |
-| `boolean canAccess(String orderNumber, SessionPrincipal who)` | payment | SRS-ORD-11 |
-| `OrderForNotification findForNotification(OrderId id)` | notification | Mã đơn, email, tên, các dòng, tiền, địa chỉ, hãng, mã vận đơn, lý do huỷ, `paidOnline` |
+| `OrderQueryUseCase.findForPayment(String orderNumber)` → `Optional<OrderForPaymentView>` | payment | `orderId`, `orderNumber`, `status`, `total`, `paymentDeadline`, `email`, `fullName` |
+| `OrderQueryUseCase.canAccess(String orderNumber, OrderRequester requester)` → `boolean` | payment | SRS-ORD-11. `OrderRequester` là dto dữ liệu thô từ phiên (SRS 12 mục 14) |
+| `OrderQueryUseCase.findForNotification(UUID orderId)` → `OrderForNotificationView` | notification | Mã đơn, email, tên, các dòng, tiền, địa chỉ, hãng, mã vận đơn, lý do huỷ, `paidOnline` |
+| `ConfirmOrderPaymentUseCase` | payment (chuyển tiếp `PaymentSucceeded`, SRS-ORD-16) | |
 
 ## 8. Quản trị đơn hàng
 
@@ -336,6 +337,8 @@ Quyền: `ORDER_VIEW` (Quản trị viên, Nhân viên xử lý đơn, Quản l�
 | `OrderPlaced` | T1, T3, T13 | notification |
 | `OrderConfirmed`, `OrderDeliveryFailed`, `OrderNoteAdded` | T6, T11, thêm ghi chú | audit |
 | `OrderShipped`, `OrderDelivered` | T9, T10 | notification, audit |
-| `OrderCancelled` | T4, T5, T7, T8 | payment, notification, audit (khi do nhân viên) |
+| `OrderCancelled` | T4, T5, T7, T8 | payment, notification, audit (chỉ ghi khi do nhân viên, SRS-ADM-13) |
 | `OrderReturned` | T12 | payment, audit |
 | `LatePaymentRejected` | SRS-ORD-16 | payment, notification |
+
+Mọi sự kiện có cột audit ở trên `implements AuditableEvent` (`common.domain.event`); `audit` tự bỏ qua sự kiện không do nhân viên làm (08-quan-tri SRS-ADM-13).

@@ -2,7 +2,7 @@
 
 | Mục | Nội dung |
 |---|---|
-| Trạng thái | Đã chấp nhận (27/11/2026) |
+| Trạng thái | **Bị thay thế** bởi [ADR-015](ADR-015-cau-truc-module-theo-context.md) (27/11/2026). Từng chấp nhận 27/11/2026 |
 | Ngày | 25/11/2026 |
 | Liên quan | [SAD](../SAD.md) |
 

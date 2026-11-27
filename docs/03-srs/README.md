@@ -26,7 +26,7 @@ BRD nói **cần gì**, SAD nói **thiết kế thế nào**, SRS nói **dev ph�
 | [09-notification.md](09-notification.md) | Email: mẫu, điều kiện gửi, chống trùng, gửi lại | US-21 |
 | [10-frontend.md](10-frontend.md) | Route, cách render và cache, SEO, cookie, đo lường, màn hình | US-01 – 49 (phần giao diện) |
 | [11-kiem-thu.md](11-kiem-thu.md) | Chiến lược test, ánh xạ tiêu chí chấp nhận → test, kịch bản khó | Mọi story |
-| [12-quy-uoc-code.md](12-quy-uoc-code.md) | Quy ước code backend: gói trong module, phụ thuộc, đặt tên, từng tầng, lỗi, sự kiện, test, module mẫu (đã duyệt) | Mọi story |
+| [12-quy-uoc-code.md](12-quy-uoc-code.md) | Quy ước code backend: gói trong module, phụ thuộc, đặt tên, từng tầng, lỗi, sự kiện, test, module mẫu (bản 2.0, duyệt 27/11/2026, SRS-DEC-17) | Mọi story |
 
 ## Cách đọc
 
@@ -51,12 +51,13 @@ Các điểm BRD và SAD còn để ngỏ, SRS chọn mặc định sau. Chủ d
 | SRS-DEC-08 | Lưu địa chỉ từ checkout (US-15 #2) | Frontend gọi API sổ địa chỉ sau khi đặt hàng thành công. `ordering` không phụ thuộc `customer` | 05, 07 |
 | SRS-DEC-09 | Đăng ký có tự đăng nhập không (US-24 #1) | **Không.** Tự đăng nhập làm lộ email nào đã có tài khoản, trái RULE-ACC-06 và US-24 #2. Cần sửa US-24 #1 | 07 |
 | SRS-DEC-10 | Mã HTTP của chuyển hướng vĩnh viễn (RULE-ADM-06, US-29 #3, US-46 #2) | **308.** `permanentRedirect()` của Next.js trả 308; công cụ tìm kiếm xử lý 308 như 301. Không viết thêm tầng chuyển hướng riêng chỉ để ra số 301. Duyệt 26/11/2026, đã cập nhật BRD 0.4, user story 0.3 | 02, 10 |
-| SRS-DEC-11 | Sự kiện đi ngược chiều phụ thuộc (`PaymentSucceeded` → ordering, `StockStatusChanged` → catalog) tạo vòng phụ thuộc kiểu, `ApplicationModules.verify()` báo lỗi (maintainer Spring Modulith, issue #1981) | **Interface phía nghe.** Module nghe khai interface trong `api.events` của mình (`OrderPaymentSucceeded`, `SkuStockStatusChanged`), sự kiện của module phát `implements` nó. Duyệt 26/11/2026, đã cập nhật SAD 0.5 mục 6.2, 6.3 | 01, 02, 03, 05, 06, 12 |
-| SRS-DEC-12 | Gói `api` của module là gói con, Spring Modulith mặc định coi là nội bộ | `api`, `api.events` là `@NamedInterface`; phụ thuộc khai tường minh dạng `"inventory :: api"`; `shared` là gói phẳng; `platform` lộ `media`, `html` bằng named interface. Duyệt 26/11/2026, đã cập nhật SAD 0.5 mục 6.4 | 01, 12 |
-| SRS-DEC-13 | Kiểm tên class theo gói (ARCH-15) chưa chặn được annotation đặt sai tầng (CODE-Q3) | Thêm ARCH-16: controller, listener sự kiện, `@Scheduled` chỉ được nằm trong gói adapter tương ứng. Duyệt 27/11/2026 | 11, 12 |
+| SRS-DEC-11 | Sự kiện đi ngược chiều phụ thuộc (`PaymentSucceeded` → ordering, `StockStatusChanged` → catalog) tạo vòng phụ thuộc kiểu, `ApplicationModules.verify()` báo lỗi (maintainer Spring Modulith, issue #1981) | **Phía phát tự chuyển tiếp.** Module phát nghe chính sự kiện của mình (`infrastructure.event`) rồi gọi use case `driving` của module kia. Bản đầu (duyệt 26/11/2026) dùng interface phía nghe trong `api.events`; **sửa 27/11/2026** theo SRS-DEC-17 vì domain không được phụ thuộc context khác. Đã cập nhật SAD 0.7 mục 6.2, 6.3 | 01, 02, 03, 05, 06, 12 |
+| SRS-DEC-12 | Gói con của module, Spring Modulith mặc định coi là nội bộ | Bản đầu: `api`, `api.events` là named interface. **Sửa 27/11/2026** theo SRS-DEC-17: named interface là `application.port.driving`, `application.dto`, `domain.event` của từng context (`"<context>-driving"`…); phụ thuộc khai dạng `"inventory :: *"`; `common` là module `OPEN` | 01, 12 |
+| SRS-DEC-13 | Kiểm tên class theo gói (ARCH-15) chưa chặn được annotation đặt sai tầng (CODE-Q3) | Thêm ARCH-16: controller, listener sự kiện, `@Scheduled` chỉ được nằm trong `infrastructure.restapi`, `infrastructure.event`, `infrastructure.scheduler` (khuôn ADR-015) hoặc `common`. Duyệt 27/11/2026 | 11, 12 |
 | SRS-DEC-14 | Chưa có quy tắc đặt tên bên trong thân code (CODE-Q4) | Thêm SRS-CODE-34: đặt tên theo ý nghĩa, hàm trả `boolean` bắt đầu bằng `is/has/can/should`, số đo ghi đơn vị trong tên, cấm tên chung chung, đổi tên phải đổi trọn. Duyệt 27/11/2026 | 12 |
 | SRS-DEC-15 | Secret và lỗi định dạng chỉ bị phát hiện ở CI, lúc đó secret đã nằm trong lịch sử git (CODE-Q5) | Git hook bằng lefthook: pre-commit chạy gitleaks và Spotless, pre-push chạy unit test (HOOK-01). CI chạy lại các kiểm tra này và quét toàn repo bằng gitleaks (SCAN-01). Duyệt 27/11/2026 | 11, 12 |
 | SRS-DEC-16 | Dựng module bằng tay dễ lệch khuôn (CODE-Q6) | Dựng module bằng `scripts/new-module` (SRS-CODE-35). Chỉ một cách đăng ký bean: chú thích trên class, không dùng phương thức `@Bean` cho service hay adapter. Duyệt 27/11/2026 | 12 |
+| SRS-DEC-17 | Khuôn `api` / `port.in` / `port.out` / `adapter` (ADR-002) dồn mọi mảng nghiệp vụ của module vào một cây gói, có thêm khuôn rút gọn `core` (CODE-Q7) | **Chuyển toàn bộ sang khuôn A1A** (module `ems`, `common`): module chia context con; mỗi context có `domain/{model, valueobject, event, exception}`, `application/{port/driving, port/driven, service, dto}`, `infrastructure/{restapi, persistence, adapter, mapper, event, scheduler, config}`; `shared` + `platform` gộp thành `common`; 7 luật kiến trúc của A1A áp cho mọi module. Giữ Spring Data JDBC, không Lombok, body trần, `ErrorCode`, Spring Modulith. [ADR-015](../02-architecture/adr/ADR-015-cau-truc-module-theo-context.md) thay ADR-002. Duyệt 27/11/2026 | 01, 11, 12, SAD 6.4 |
 
 ## Bổ sung so với BRD
 
@@ -76,7 +77,7 @@ SRS cần thêm những thứ sau để đáp ứng đúng user story. Đã duy�
 | Thay đổi | Lý do |
 |---|---|
 | Thêm phụ thuộc `inventory → catalog`, `notification → ordering` | Tên sản phẩm cho màn tồn kho; dữ liệu đơn cho email |
-| Thêm `platform.media`, `platform.html` | Ảnh tải lên và lọc HTML dùng chung cho catalog, content (SRS-GEN-25, 26) |
+| Thêm `platform.media`, `platform.html` (nay là `common.media`, `common.html`, SRS-DEC-17) | Ảnh tải lên và lọc HTML dùng chung cho catalog, content (SRS-GEN-25, 26) |
 | Thêm phụ thuộc `inventory → settings` | Ngưỡng "Sắp hết" (`CFG-INV-LOW-STOCK`) |
 | Thêm sự kiện `SkuCreated` (catalog → inventory) và `StockStatusChanged` (inventory → catalog) | Tạo dòng tồn kho cho SKU mới; cập nhật bảng đọc lọc size (SRS-DEC-05) |
 | Bỏ sự kiện `CustomerEmailVerified` | SRS-DEC-04 |

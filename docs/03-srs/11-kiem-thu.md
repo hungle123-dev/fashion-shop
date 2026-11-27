@@ -8,11 +8,11 @@ SAD mục 10.5 nêu chiến lược. File này nói cụ thể cần test gì v�
 |---|---|---|---|
 | Domain | JUnit 6 (Jupiter, theo Spring Boot 4), AssertJ | Mỗi commit | Không Spring, không database |
 | Module | Spring Modulith `@ApplicationModuleTest`, Testcontainers | Mỗi commit | PostgreSQL, Redis thật trong container |
-| API | MockMvc hoặc `RestClient` + Testcontainers, kiểm tra khớp OpenAPI | Mỗi commit | Ứng dụng đầy đủ, `FakeGateway`, SMTP giả |
+| API | MockMvc hoặc `RestClient` + Testcontainers, kiểm tra khớp OpenAPI | Mỗi commit | Ứng dụng đầy đủ, `PaymentGatewayFakeAdapter`, SMTP giả |
 | Kiến trúc | `ApplicationModules.verify()`, ArchUnit (`archunit-junit6`) | Mỗi commit | |
 | Secret, định dạng | gitleaks, Spotless qua git hook lefthook; chạy lại trong CI (HOOK-01, SCAN-01) | Mỗi commit trên máy dev, và CI | |
 | Frontend | Vitest, Testing Library | Mỗi commit | |
-| E2E | Playwright + axe | Mỗi pull request | Docker Compose đầy đủ, Mailpit, `FakeGateway` |
+| E2E | Playwright + axe | Mỗi pull request | Docker Compose đầy đủ, Mailpit, `PaymentGatewayFakeAdapter` |
 | Hiệu năng | Lighthouse CI | Mỗi pull request có đổi Storefront | Bản build production |
 
 **SRS-TST-01.** Tên test chứa mã tiêu chí chấp nhận: `US19_AC3_khong_ban_qua_khi_1000_nguoi_mua_10_mon`. Một tiêu chí có thể có nhiều test ở nhiều tầng. CI có bước liệt kê tiêu chí chưa có test nào (đọc mã `US-xx #y` trong user story, so với tên test).
@@ -25,24 +25,17 @@ SAD mục 10.5 nêu chiến lược. File này nói cụ thể cần test gì v�
 
 | ID | Quy tắc |
 |---|---|
-| ARCH-01 | Không có vòng phụ thuộc giữa module, tính theo kiểu kể cả kiểu sự kiện (SRS-DEC-11); module chỉ dùng named interface `api`, `api.events` của module khác và chỉ phụ thuộc module đã khai trong `allowedDependencies` (SRS-DEC-12) (Spring Modulith `verify()`) |
-| ARCH-02 | Gói `domain` không import `org.springframework..`, `jakarta.persistence..`, `org.springframework.data..` |
-| ARCH-03 | `application` không import `adapter` |
-| ARCH-04 | `platform` không import gói module nghiệp vụ (SRS-GEN-02) |
-| ARCH-05 | Mọi public method của service quản trị có `@PreAuthorize` (SRS-ADM-02) |
-| ARCH-06 | Chỉ `ordering` gọi các phương thức đổi tồn kho của `inventory.api` (SRS-ORD-20) |
-| ARCH-07 | Chỉ `GatewayResultHandler` đổi trạng thái `Payment` theo kết quả cổng (SRS-PAY-07) |
-| ARCH-08 | `@Transactional` (đặt trực tiếp) chỉ có ở `..application.service..` và, với module CRUD đơn giản, ở class `…Service` trong `..core..`. `@ApplicationModuleListener` có sẵn giao dịch, không tính |
-| ARCH-09 | Không trường nào có `@Autowired`, `@Value`, `@Inject` |
-| ARCH-10 | Chỉ `..adapter.out.persistence..` gọi `restore(…)` của aggregate |
-| ARCH-11 | Class trong `..adapter..` và `..application.service..` không `public` |
-| ARCH-12 | `..api..` không phụ thuộc `..domain..`, `..application..`, `..adapter..` |
-| ARCH-13 | `..adapter.in.web..` không phụ thuộc `..application.port.out..` |
-| ARCH-14 | Gói gốc module chỉ chứa `package-info` |
-| ARCH-15 | Tên class đúng hậu tố theo gói (SRS-CODE-07) |
-| ARCH-16 | Annotation nằm đúng tầng: controller chỉ ở `adapter.in.web`, listener sự kiện chỉ ở `adapter.in.event`, `@Scheduled` chỉ ở `adapter.in.scheduler` (SRS-DEC-13, [SRS 12 mục 13](12-quy-uoc-code.md#13-kiểm-tra-tự-động)) |
+| ARCH-01 | Không có vòng phụ thuộc giữa module, tính theo kiểu kể cả kiểu sự kiện (SRS-DEC-11); module chỉ dùng named interface của module khác (`<context>-driving`, `<context>-dto`, `<context>-event`) và chỉ phụ thuộc module đã khai trong `allowedDependencies` (Spring Modulith `verify()`) |
+| ARCH-02 | `domain` chỉ dùng JDK, `org.jspecify..`, `common.domain..` và `domain` của chính context; không dùng `application`, `infrastructure` (luật 1, 6). Không tính `package-info` |
+| ARCH-03 | `application` chỉ dùng JDK, `org.jspecify..`, `org.slf4j..`, `common.domain..`, `domain` và `application` của chính context, `org.springframework.stereotype..`, `org.springframework.transaction..`, `org.springframework.security.access.prepost..` (luật 2) |
+| ARCH-04 | `common` không phụ thuộc module nghiệp vụ (luật 7, SRS-GEN-02) |
+| ARCH-05 | Service hiện thực use case mà `Admin…Controller` dùng: mọi public method có `@PreAuthorize` (SRS-ADM-02). Test đi từ phụ thuộc của controller tới interface use case rồi tới class hiện thực |
+| ARCH-06 | Chỉ `ordering` dùng `ReserveStockUseCase`, `ReleaseStockUseCase`, `ShipStockUseCase`, `ReceiveReturnUseCase` của `inventory.stock` (SRS-ORD-20) |
+| ARCH-07 | Chỉ `ApplyGatewayResultService` gọi các phương thức của `Payment` đổi trạng thái theo kết quả cổng (SRS-PAY-07) |
 
-ARCH-08 – 16 chép từ [SRS 12 mục 13](12-quy-uoc-code.md#13-kiểm-tra-tự-động) (đã duyệt 27/11/2026). Kiểm tra ngoài ArchUnit (FMT-01, HOOK-01, SCAN-01, BLD-01) xem ở đó.
+ARCH-08 trở đi và phạm vi chung của luật ArchUnit (cách xác định context, tầng; không tính `package-info`) định nghĩa ở [SRS 12 mục 13](12-quy-uoc-code.md#13-kiểm-tra-tự-động), không chép lại ở đây để khỏi lệch.
+
+"Luật" là 7 luật ở [SRS 12 mục 3.1](12-quy-uoc-code.md#31-ai-được-dùng-ai), lấy từ test kiến trúc của dự án tham khảo A1A (SRS-DEC-17). Kiểm tra ngoài ArchUnit (FMT-01, HOOK-01, SCAN-01, BLD-01) cũng ở SRS 12 mục 13.
 
 ## 3. Kịch bản bắt buộc
 
@@ -68,7 +61,7 @@ ARCH-08 – 16 chép từ [SRS 12 mục 13](12-quy-uoc-code.md#13-kiểm-tra-t�
 
 ### 3.3. Thanh toán (US-18, US-50, US-51, US-23 #5)
 
-Dùng `FakeGateway` và `Clock` điều khiển được.
+Dùng `PaymentGatewayFakeAdapter` và `Clock` điều khiển được.
 
 | # | Kịch bản | Kỳ vọng |
 |---|---|---|

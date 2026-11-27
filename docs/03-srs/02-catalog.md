@@ -21,11 +21,11 @@ Category (cây) ──< Product (mẫu) ──< Variant (màu: giá, ảnh, mã,
 ## 2. Dữ liệu
 
 ```sql
-CREATE SCHEMA catalog;
+CREATE SCHEMA IF NOT EXISTS catalog;   -- migration đầu của module, script new-module.py sinh sẵn
 
 CREATE TABLE catalog.category (
   id              uuid         PRIMARY KEY,
-  parent_id       uuid         REFERENCES catalog.category(id),
+  parent_id       uuid         CONSTRAINT category_parent_fk REFERENCES catalog.category(id),
   name            varchar(80)  NOT NULL,
   slug            varchar(120) NOT NULL,
   path            varchar(500) NOT NULL UNIQUE,      -- 'nam/giay/chay-bo', tính lại khi đổi slug hoặc cha
@@ -43,9 +43,10 @@ CREATE UNIQUE INDEX category_sibling_slug
 
 CREATE TABLE catalog.category_redirect (
   old_path     varchar(500) PRIMARY KEY,
-  category_id  uuid NOT NULL REFERENCES catalog.category(id),
+  category_id  uuid NOT NULL REFERENCES catalog.category(id) ON DELETE CASCADE,   -- xoá danh mục thì bỏ luôn chuyển hướng tới nó
   created_at   timestamptz NOT NULL DEFAULT now()
 );
+CREATE INDEX ON catalog.category_redirect (category_id);
 
 CREATE TABLE catalog.size_chart (
   id          uuid         PRIMARY KEY,
@@ -64,7 +65,7 @@ CREATE TABLE catalog.product (
   description         text          NOT NULL DEFAULT '',   -- HTML đã lọc, tối đa 10.000 ký tự
   material            varchar(500)  NOT NULL DEFAULT '',
   care                varchar(500)  NOT NULL DEFAULT '',
-  primary_category_id uuid          NOT NULL REFERENCES catalog.category(id),
+  primary_category_id uuid          NOT NULL CONSTRAINT product_primary_category_fk REFERENCES catalog.category(id),
   gender              varchar(8)    NOT NULL CHECK (gender IN ('MEN','WOMEN','KIDS','UNISEX')),
   size_chart_id       uuid          REFERENCES catalog.size_chart(id),
   status              varchar(14)   NOT NULL CHECK (status IN ('DRAFT','ACTIVE','DISCONTINUED')),
@@ -77,7 +78,7 @@ CREATE TABLE catalog.product (
 
 CREATE TABLE catalog.product_category (                -- danh mục phụ (RULE-CAT-01)
   product_id  uuid NOT NULL REFERENCES catalog.product(id) ON DELETE CASCADE,
-  category_id uuid NOT NULL REFERENCES catalog.category(id),
+  category_id uuid NOT NULL CONSTRAINT product_category_category_fk REFERENCES catalog.category(id),
   PRIMARY KEY (product_id, category_id)
 );
 
@@ -134,7 +135,17 @@ CREATE TABLE catalog.sku (
 
 **SRS-CAT-07. Giải URL danh mục.** Tìm `category.path`; không thấy thì tìm `category_redirect.old_path` → chuyển hướng vĩnh viễn (308, SRS-DEC-10) sang path hiện tại của danh mục đó (US-29 #3); không thấy nữa → 404. Danh mục `visible = false` hoặc có tổ tiên bị ẩn → 404 (US-01 #3).
 
-**SRS-CAT-08.** Đổi slug hoặc cha của danh mục: tính lại `path` cho danh mục và **toàn bộ cây con**; với mỗi path cũ ghi một dòng `category_redirect` (RULE-ADM-06). Nếu path mới trùng một `old_path` đang có thì xoá dòng chuyển hướng đó.
+Chuẩn hoá và kiểm tham số `path` (value object `CategoryPath` của `catalog.category`):
+
+| Đầu vào | Xử lý |
+|---|---|
+| Thiếu hẳn tham số `path` | 400 `VALIDATION_FAILED` (Spring ném `MissingServletRequestParameterException`, handler chung đổi mã, SRS 12 SRS-CODE-29). Không đặt `@NotBlank`: `path=` rỗng rơi vào dòng 404 dưới |
+| Có `/` ở đầu hoặc cuối (`/nam/giay/`) | Bỏ đi rồi xử lý tiếp |
+| Rỗng sau khi bỏ `/`, có đoạn rỗng (`nam//giay`), quá 4 đoạn, quá 500 ký tự, đoạn không khớp regex slug (01 mục 8), có chữ hoa | 404 `NOT_FOUND`: path không hợp lệ thì không có danh mục nào ở đó. Không trả 400 vì URL rác (bot, gõ tay) không phải lỗi của client gọi API; frontend chỉ cần xử lý một trường hợp |
+
+`CategoryPath.parse(raw)` trả `Optional<CategoryPath>` (rỗng khi không hợp lệ) thay vì ném lỗi: value object không phải biết chuyện 404. Rỗng thì service ném cùng `CategoryNotFoundException` như khi không thấy danh mục. `record CategoryPath(String value) implements ValueObject`: compact constructor kiểm đúng định dạng đã chuẩn hoá và ném `IllegalArgumentException` (lỗi lập trình), vì chỉ `parse` (dữ liệu từ request) và adapter đọc hoặc mapper (dữ liệu trong DB, dùng `new`; ở C1, C2 là `CategoryReadJdbcAdapter`, chưa cần `CategoryMapper`) dựng nó. Không đổi chữ hoa thành chữ thường: path luôn do hệ thống sinh, có chữ hoa nghĩa là URL không phải của shop.
+
+**SRS-CAT-08.** Đổi slug hoặc cha của danh mục: tính lại `path` cho danh mục và **toàn bộ cây con**; với mỗi path cũ ghi một dòng `category_redirect` (RULE-ADM-06). Mỗi khi một danh mục **hoặc con cháu của nó** nhận path mới (tạo, đổi slug, đổi cha), xoá các dòng chuyển hướng có `old_path` trùng path mới (path đã có chủ mới). Ghi chuyển hướng bằng `INSERT … ON CONFLICT (old_path) DO UPDATE SET category_id = EXCLUDED.category_id`, để một path từng được nhiều danh mục dùng không đụng khoá chính.
 
 ## 4. Bảng đọc cho danh sách và tìm kiếm
 
@@ -170,12 +181,12 @@ CREATE INDEX ON catalog.listing_variant (price, launched_at DESC);
 **SRS-CAT-10.** Cập nhật bảng đọc:
 
 - Thay đổi trong catalog (sản phẩm, biến thể, ảnh, danh mục): tính lại các dòng liên quan **trong cùng giao dịch**.
-- Nghe `StockStatusChanged(skuId, inStock, stockVersion)` từ inventory. Sự kiện chạy bất đồng bộ nên có thể đến **sai thứ tự** (còn → hết → còn trong vài giây). Catalog lưu trạng thái mới nhất trong `catalog.sku_stock_state (sku_id PRIMARY KEY, in_stock boolean, stock_version bigint)`, chỉ áp sự kiện có `stockVersion` lớn hơn bản đang lưu, rồi tính lại `in_stock_sizes` của biến thể từ bảng này.
+- Nhận `StockStatusChanged(skuId, inStock, stockVersion)` của inventory qua use case `ApplySkuStockStatusUseCase` của `catalog.listing` (inventory chuyển tiếp, SRS-DEC-11). Sự kiện chạy bất đồng bộ nên có thể đến **sai thứ tự** (còn → hết → còn trong vài giây). Catalog lưu trạng thái mới nhất trong `catalog.sku_stock_state (sku_id PRIMARY KEY, in_stock boolean, stock_version bigint)`, chỉ áp sự kiện có `stockVersion` lớn hơn bản đang lưu, rồi tính lại `in_stock_sizes` của biến thể từ bảng này.
 - Lệnh quản trị `POST /api/admin/v1/catalog/listing-rebuild` dựng lại toàn bộ từ bảng catalog (quyền `CATALOG_MANAGE`), **giữ nguyên** `in_stock_sizes` đang có. Muốn đồng bộ lại cả tồn kho thì chạy thêm lệnh phát lại trạng thái bên inventory (03-inventory SRS-INV-10).
 
-> Catalog **không** gọi `inventory.api`, vì inventory đã gọi `catalog.api` (lấy tên sản phẩm cho màn quản trị tồn kho). Gọi cả hai chiều sẽ tạo vòng phụ thuộc mà test kiến trúc chặn.
+> Catalog **không** gọi inventory, vì inventory đã gọi catalog (`SkuQueryUseCase` lấy tên sản phẩm cho màn quản trị tồn kho). Gọi cả hai chiều sẽ tạo vòng phụ thuộc mà test kiến trúc chặn.
 >
-> Vì lý do đó, catalog cũng **không** import kiểu `StockStatusChanged` của inventory: phụ thuộc kiểu qua sự kiện cũng tính là vòng (SRS-DEC-11). Catalog khai interface `catalog.api.events.SkuStockStatusChanged` (`eventId`, `skuId`, `inStock`, `stockVersion`) và listener nhận interface này. `StockStatusChanged` của inventory `implements` nó (03-inventory SRS-INV-06).
+> Vì lý do đó, catalog cũng **không** import kiểu `StockStatusChanged` của inventory: phụ thuộc kiểu qua sự kiện cũng tính là vòng (SRS-DEC-11). Inventory **tự chuyển tiếp**: listener trong `inventory.stock.infrastructure.event` nghe chính `StockStatusChanged`, rồi gọi `ApplySkuStockStatusUseCase` với `ApplySkuStockStatusCommand(eventId, skuId, inStock, stockVersion)` (03-inventory SRS-INV-06). Vẫn chạy sau commit, giao dịch riêng, có gửi lại.
 
 Bỏ dấu: chuẩn hoá NFD, bỏ dấu kết hợp, `đ` → `d`, chữ thường. Cùng một hàm Java dùng cho `search_text` và từ khoá tìm kiếm.
 
@@ -183,20 +194,29 @@ Bỏ dấu: chuẩn hoá NFD, bỏ dấu kết hợp, `đ` → `d`, chữ thư�
 
 | API | Mô tả |
 |---|---|
-| `GET /api/v1/categories/tree` | Cây danh mục hiển thị: `id`, `name`, `path`, `children`, theo `sort_order` (US-01 #1) |
+| `GET /api/v1/categories/tree` | Cây danh mục hiển thị: `id`, `name`, `path`, `children`, theo `sort_order` rồi `name`, `id` (US-01 #1) |
 | `GET /api/v1/categories/resolve?path=nam/giay` | SRS-CAT-07. Trả danh mục, `breadcrumb`, danh mục con, SEO. Chuyển hướng → `{ "redirectTo": "/danh-muc/…" }` |
 | `GET /api/v1/listings` | SRS-CAT-11 |
 | `GET /api/v1/variants/{code}` | SRS-CAT-13 |
 | `GET /api/v1/categories/featured` | Danh mục cấp 1, dùng cho gợi ý khi tìm không có kết quả (US-04 #3) |
 | `GET /api/v1/sitemap-entries` | Danh mục hiển thị, biến thể mở được (SRS-CAT-02, trừ `DISCONTINUED`), kèm `updatedAt` |
 
+API nào thuộc context nào (SRS 12 SRS-CODE-36). Chiều phụ thuộc `listing → product → category` quyết định chỗ đặt: API cần dữ liệu của nhiều context đặt ở context phía trên cùng, để không sinh vòng (ARCH-20).
+
+| Context | API |
+|---|---|
+| `category` | `categories/tree`, `categories/resolve`, `categories/featured` |
+| `listing` | `listings`, `variants/{code}` (cần `listing_variant.in_stock_sizes`, xem SRS-CAT-13), `sitemap-entries` (cần cả danh mục và biến thể) |
+| `product` | API quản trị sản phẩm, biến thể, SKU, bảng size (mục 7) |
+
 **Hình dạng `categories/resolve`** (SRS-CAT-07):
 
 ```json
-// 200, tìm thấy. breadcrumb tính từ gốc đến chính nó; children là danh mục con đang hiển thị, theo sort_order
-{ "id": "…", "name": "Giày", "path": "nam/giay", "seoTitle": null, "seoDescription": null,
+// 200, tìm thấy. breadcrumb tính từ gốc đến chính nó; children là danh mục con đang hiển thị, theo sort_order rồi name, id
+// seoTitle, seoDescription chưa đặt thì bỏ khỏi body (01 mục 2)
+{ "id": "…", "name": "Giày", "path": "nam/giay", "seoTitle": "…", "seoDescription": "…",
   "breadcrumb": [ { "name": "Nam", "path": "nam" }, { "name": "Giày", "path": "nam/giay" } ],
-  "children":   [ { "id": "…", "name": "Chạy bộ", "path": "nam/giay/chay-bo" } ] }
+  "children":   [ { "id": "…", "name": "Chạy bộ", "path": "nam/giay/chay-bo", "children": [] } ] }
 
 // 200, path cũ trong category_redirect
 { "redirectTo": "/danh-muc/nam/giay" }
@@ -204,8 +224,39 @@ Bỏ dấu: chuẩn hoá NFD, bỏ dấu kết hợp, `đ` → `d`, chữ thư�
 
 - Không thấy, hoặc danh mục (hay tổ tiên) đang ẩn → 404 `NOT_FOUND`.
 - Danh mục đích của chuyển hướng đang ẩn → 404, không trả `redirectTo` (chuyển hướng tới trang 404 không có ích).
-- Thiếu tham số `path` → 400 `VALIDATION_FAILED`.
-- `seoTitle`, `seoDescription` trả nguyên giá trị đã lưu (có thể `null`); giá trị mặc định do frontend dựng (10-frontend SRS-FE-16).
+- Thiếu tham số `path` → 400 `VALIDATION_FAILED`; `path` sai định dạng → 404 (SRS-CAT-07).
+- `seoTitle`, `seoDescription` trả nguyên giá trị đã lưu, chưa đặt thì bỏ trường; giá trị mặc định do frontend dựng (10-frontend SRS-FE-16).
+- **Quy ước path:** mọi trường `path` trong API catalog (cây, resolve, breadcrumb, `children`, `colors`) là **path trần** của danh mục hoặc sản phẩm (`nam/giay`), không có tiền tố route. Frontend ghép route (`/danh-muc/`, `/san-pham/`). Riêng `redirectTo`, `canonicalPath`, `items[].url` (SRS-CAT-11) và `productUrl` (`SkuView`) là URL trang đầy đủ, vì frontend dùng thẳng để chuyển hướng, đặt thẻ canonical hoặc làm link.
+- Trong ứng dụng, kết quả là `CategoryResolutionView`: `sealed interface` với hai record `Found(…)` và `Redirect(String redirectTo)`, toàn kiểu JDK. OpenAPI: response 200 là `CategoryResolution` = `oneOf [CategoryFound, CategoryRedirect]`; `CategoryFound` bắt buộc `id`, `name`, `path`, `breadcrumb` (mảng `CategoryLink`), `children` (mảng `CategoryNode`, tái dùng schema của cây, mỗi con có `children: []`); `CategoryRedirect` bắt buộc `redirectTo`, `additionalProperties: false`. 400, 404 là `application/problem+json`, schema `Problem`. Controller trả `ResponseEntity<?>` với hai record `CategoryResolutionResponse`, `CategoryRedirectResponse` trong `uidto.response` (không trả sealed interface, để Jackson ghi đúng kiểu thật; `CategoryControllerTest` kiểm hình dạng hai nhánh).
+- Sắp theo `name` dùng `java.text.Collator` tiếng Việt (`Collator.getInstance(Locale.of("vi"))`), để "Áo" đứng cạnh "Ao" chứ không xuống cuối.
+
+**Thiết kế lát C1, C2** (context `catalog.category`, theo SRS 12 SRS-CODE-17 ngoại lệ "đọc có luật nghiệp vụ"):
+
+| Thành phần | Chữ ký |
+|---|---|
+| `CategoryId` | `record CategoryId(UUID value) implements ValueObject` |
+| `CategoryPath` | `record CategoryPath(String value)`; `static Optional<CategoryPath> parse(String raw)` theo bảng chuẩn hoá ở SRS-CAT-07 |
+| `CategorySeo` | `record CategorySeo(@Nullable String title, @Nullable String description) implements ValueObject` |
+| `CategoryOutline` | `record CategoryOutline(CategoryId id, @Nullable CategoryId parentId, String name, CategoryPath path, int sortOrder, boolean visible, CategorySeo seo) implements ValueObject`: một dòng `category`, đủ cho cả cây và `resolve` |
+| `CategoryTree` | `final class` bất biến `implements ValueObject` (ngoại lệ SRS 12 SRS-CODE-11). `static CategoryTree from(List<CategoryOutline>)` chỉ giữ danh mục hiển thị và có mọi tổ tiên hiển thị (SRS-CAT-07), sắp con theo `sortOrder`, `name` (Collator), `id`. Truy vấn: `List<CategoryNode> roots()`, `Optional<CategoryOutline> findByPath(CategoryPath)`, `Optional<CategoryOutline> findById(CategoryId)`, `List<CategoryOutline> breadcrumbOf(CategoryId)` (từ gốc tới nó), `List<CategoryOutline> childrenOf(CategoryId)`. `record CategoryNode(CategoryOutline outline, List<CategoryNode> children) implements ValueObject` trong `domain.valueobject` |
+| `CategoryReadPort` | `List<CategoryOutline> findAllOutlines()`: `SELECT id, parent_id, name, path, sort_order, visible, seo_title, seo_description FROM catalog.category` (không lọc, không sắp: domain lo). `Optional<CategoryId> findRedirect(CategoryPath oldPath)`: `SELECT category_id FROM catalog.category_redirect WHERE old_path = :oldPath` |
+| `CategoryNotFoundException` | Constructor nhận `String` (path thô, cắt còn 100 ký tự trong `detail`), vì nhánh `parse` rỗng không có `CategoryPath`. Mã `NOT_FOUND` |
+| `CategoryQueryUseCase` | `List<CategoryNodeView> tree()`; `CategoryResolutionView resolve(String path)` |
+| Dto | `CategoryNodeView(UUID id, String name, String path, List<CategoryNodeView> children)`; `CategoryResolutionView.Found(UUID id, String name, String path, @Nullable String seoTitle, @Nullable String seoDescription, List<CategoryLinkView> breadcrumb, List<CategoryNodeView> children)` với `children` của từng con rỗng; `CategoryLinkView(String name, String path)`; `CategoryResolutionView.Redirect(String redirectTo)` |
+| `CategoryQueryService.resolve` | `CategoryPath.parse` rỗng → `CategoryNotFoundException`. Nạp `findAllOutlines()` → `CategoryTree.from` → `findByPath`: có thì dựng `Found`. Không có thì `findRedirect`: có id và `tree.findById(id)` có (đích còn hiển thị) thì dựng `Redirect("/danh-muc/" + path)`; còn lại `CategoryNotFoundException`. Ghép `/danh-muc/` ở service vì `redirectTo` là URL trang (quy ước path ở trên) |
+
+Cây nhỏ (vài trăm danh mục) nên nạp toàn bộ mỗi lần; frontend cache 60 giây (10-frontend). Không cache phía backend ở MVP.
+
+Test của lát C1, C2 (SRS-TST-01, SRS 12 mục 12):
+
+| Test | Kiểm |
+|---|---|
+| `CategoryPathTest` | Từng dòng của bảng chuẩn hoá SRS-CAT-07 |
+| `CategoryTreeTest` | `US01_AC1_…` sắp theo `sortOrder`, Collator, `id`; `US01_AC3_…` danh mục ẩn kéo cả nhánh; breadcrumb từ gốc; `findById` của danh mục ẩn → rỗng |
+| `CategoryQueryServiceTest` (port giả) | Path rác → `CategoryNotFoundException`; chuyển hướng tới đích ẩn → `CategoryNotFoundException`; chuyển hướng hợp lệ → `Redirect("/danh-muc/…")` |
+| `CategoryReadJdbcAdapterIT` | Đọc outline (SEO null), `findRedirect` |
+| `CategoryControllerTest` | 400 khi thiếu `path` (Problem có `code`), 404 Problem, hình dạng hai nhánh, bỏ `seoTitle` khi null |
+| `CategoryApiIT` | `US29_AC3_…` path cũ trả `redirectTo`; cây đầy đủ qua HTTP |
 
 **SRS-CAT-11. Danh sách** (US-01 – 05):
 
@@ -266,7 +317,8 @@ Response:
   "colors": [ { "variantCode": "x1a2b3", "colorName": "Đen", "colorHex": "#111111", "path": "…", "current": true } ],
   "skus": [ { "skuId": "…", "size": "S" }, { "skuId": "…", "size": "M" } ],
   "sizeChart": { "name": "…", "columns": [ … ], "rows": [ … ] },
-  "breadcrumb": [ { "name": "Nam", "path": "/danh-muc/nam" } ]
+  "breadcrumb": [ { "name": "Nam", "path": "nam" } ],
+  "anySizeInStock": true
 }
 ```
 
@@ -274,13 +326,13 @@ Response:
 - `skus` sắp theo `size_sort`. Tình trạng còn hàng **không** có ở đây; frontend gọi `GET /api/v1/stock` (03-inventory SRS-INV-05).
 - `sizeChart` không có thì bỏ trường (US-09 #2).
 - `status = DISCONTINUED` → `purchasable = false` (US-06 #3).
-- `anySizeInStock` lấy từ `listing_variant.in_stock_sizes` (khác rỗng). Chỉ dùng cho dữ liệu có cấu trúc `Product` (US-47 #1); giao diện chọn size vẫn dùng `GET /api/v1/stock`. Khi nhận `StockStatusChanged`, catalog phát `CatalogContentChanged` với tag `variant:<code>` để trang được làm mới.
+- `anySizeInStock` lấy từ `listing_variant.in_stock_sizes` (khác rỗng). Chỉ dùng cho dữ liệu có cấu trúc `Product` (US-47 #1); giao diện chọn size vẫn dùng `GET /api/v1/stock`. Khi áp trạng thái tồn kho mới (`ApplySkuStockStatusUseCase`), `listing` phát sự kiện mang tag `variant:<code>` để trang được làm mới (mục 8).
 
-## 6. catalog.api cho module khác
+## 6. Use case cho module khác
 
-| Phương thức | Gọi bởi | Trả về |
+| Use case (`catalog.product`) | Gọi bởi | Trả về |
 |---|---|---|
-| `Map<SkuId, SkuView> skus(Collection<SkuId>)` | cart, ordering, inventory (admin) | `skuCode`, `size`, `variantCode`, `productName`, `colorName`, `imageUrl`, `productUrl`, `price`, `purchasable` |
+| `SkuQueryUseCase.skus(Collection<UUID> skuIds)` → `Map<UUID, SkuView>` | cart, ordering, inventory (admin) | `skuCode`, `size`, `variantCode`, `productName`, `colorName`, `imageUrl`, `productUrl`, `price`, `purchasable` |
 
 ## 7. Quản trị
 
@@ -295,7 +347,7 @@ Quyền: `CATALOG_VIEW`, `CATALOG_MANAGE` (08-quan-tri). Mọi API sửa theo SR
 | `POST /api/admin/v1/products/{id}/variants`, `PUT/DELETE …/variants/{variantId}` | Màu |
 | `POST …/variants/{variantId}/skus`, `DELETE …/skus/{skuId}` | Size |
 | `PUT …/variants/{variantId}/images` | Danh sách ảnh theo thứ tự: `[ { "uploadId" hoặc "imageId", "alt" } ]` (kéo thả, US-30 #3) |
-| `POST /api/admin/v1/uploads/images` | Của `platform.media` (SRS-GEN-25), xử lý theo SRS-CAT-17 |
+| `POST /api/admin/v1/uploads/images` | Của `common.media` (SRS-GEN-25), xử lý theo SRS-CAT-17 |
 | `GET/POST /api/admin/v1/size-charts`, `GET/PUT/DELETE /api/admin/v1/size-charts/{id}` | Bảng size (US-32) |
 
 **SRS-CAT-14. Kiểm tra danh mục** (US-29):
@@ -325,7 +377,7 @@ Quyền: `CATALOG_VIEW`, `CATALOG_MANAGE` (08-quan-tri). Mọi API sửa theo SR
 
 Lần đầu `ACTIVE`: đặt `launched_at = now()`, `ever_published = true`.
 
-**SRS-CAT-17. Xử lý ảnh tải lên** (do `platform.media` hiện thực, SRS-GEN-25). `multipart/form-data`, một file, tối đa 10 MB. Chỉ nhận JPEG, PNG, WebP (kiểm tra theo nội dung file, không theo đuôi). Cạnh ngắn ≥ 800 px. Backend bỏ metadata EXIF, thu cạnh dài về tối đa 2400 px, lưu WebP chất lượng 85 vào lưu trữ S3 với khoá `products/<uuid>.webp`, trả `{ "uploadId", "url", "width", "height" }`. Gắn ảnh vào biến thể thì gọi `MediaStore.attach`; ảnh không được gắn trong 24 giờ thì bị xoá. Kích thước hiển thị theo màn hình do Next.js tối ưu (10-frontend).
+**SRS-CAT-17. Xử lý ảnh tải lên** (do `common.media` hiện thực, SRS-GEN-25). `multipart/form-data`, một file, tối đa 10 MB. Chỉ nhận JPEG, PNG, WebP (kiểm tra theo nội dung file, không theo đuôi). Cạnh ngắn ≥ 800 px. Backend bỏ metadata EXIF, thu cạnh dài về tối đa 2400 px, lưu WebP chất lượng 85 vào lưu trữ S3 với khoá `products/<uuid>.webp`, trả `{ "uploadId", "url", "width", "height" }`. Gắn ảnh vào biến thể thì gọi `MediaStore.attach`; ảnh không được gắn trong 24 giờ thì bị xoá. Kích thước hiển thị theo màn hình do Next.js tối ưu (10-frontend).
 
 **SRS-CAT-18. Bảng size.** `columns` 2 – 10 cột, `rows` 1 – 30 dòng, mỗi ô tối đa 30 ký tự. Xoá khi còn sản phẩm gắn → 409 `SIZE_CHART_IN_USE` (US-32 #2).
 
@@ -334,14 +386,30 @@ Lần đầu `ACTIVE`: đặt `launched_at = now()`, `ever_published = true`.
 | Sự kiện | Người nghe |
 |---|---|
 | `SkuCreated(skuId, skuCode)` | inventory (SRS-INV-03) |
-| `CatalogContentChanged(tags)` | chính catalog: gọi Storefront làm mới cache theo tag (10-frontend SRS-FE-05) |
-| `CategoryChanged`, `ProductChanged`, `SizeChartChanged` (kèm người thực hiện, trước và sau) | audit |
+| `CategoryChanged` (`catalog.category`), `ProductChanged` (`catalog.product`), kèm người thực hiện, trước và sau | audit (implements `AuditableEvent`); `common` làm mới cache Storefront (implements `CacheTagsChanged`); `listing` cập nhật bảng đọc cùng giao dịch (SRS-CAT-10) |
+| `SizeChartChanged` (`catalog.product`) | audit (implements `AuditableEvent`); `common` làm mới cache (implements `CacheTagsChanged`) |
+| `ListingRebuilt` (`catalog.listing`) | audit (implements `AuditableEvent`); `common` làm mới cache (implements `CacheTagsChanged`) |
+| `ListingStockChanged(tags)` (`catalog.listing`) | `common` làm mới cache Storefront (implements `CacheTagsChanged`), tag `variant:<code>` |
 
-Interface sự kiện catalog **nghe** (khai trong `catalog.api.events`, module khác implements, SRS-DEC-11):
+Làm mới cache không có sự kiện riêng của catalog: sự kiện nào làm trang Storefront cũ thì `implements common.domain.event.CacheTagsChanged` và tự trả tag, khớp tag ở 10-frontend mục 2. Tag theo **id**, không theo path (đổi slug thì path cũ không còn ai làm mới):
 
-| Interface | Do sự kiện nào implements |
+| Sự kiện | Tag |
 |---|---|
-| `SkuStockStatusChanged` | `inventory.api.events.StockStatusChanged` (SRS-CAT-10) |
+| `CategoryChanged` | `category-tree`, `category:<id>`, `listing`, `sitemap` |
+| `ProductChanged` | `product:<id>`, `variant:<code>` của mọi biến thể, `listing`, `sitemap` |
+| `SizeChartChanged` | `product:<id>` của mọi sản phẩm đang gắn bảng size đó |
+| `ListingStockChanged` | `variant:<code>`. Không phát `listing`: trang danh sách tự hết hạn sau 60 giây, tránh làm mới hàng loạt mỗi lần tồn kho đổi |
+| `ListingRebuilt` | `listing`, `sitemap` |
+
+Listener trong `common` gọi Storefront (01 SRS-GEN-30). Lý do: ba context của catalog và module `content` đều cần việc này, mà domain của context này không được dùng sự kiện của context khác (SRS 12 luật 3).
+
+Trong nội bộ catalog (SRS 12 SRS-CODE-36): `listing` nghe `CategoryChanged`, `ProductChanged` bằng `@EventListener` cùng giao dịch và đọc dữ liệu cần thiết qua use case `driving` của `category`, `product`. Tên truy vấn cụ thể chốt ở lát làm `listing`; chiều gọi không đổi.
+
+Use case catalog cho module khác gọi khi chuyển tiếp sự kiện (SRS-DEC-11):
+
+| Use case | Ai gọi |
+|---|---|
+| `catalog.listing` `ApplySkuStockStatusUseCase` | Listener của inventory khi phát `StockStatusChanged` (SRS-CAT-10) |
 
 ## 9. Location: đơn vị hành chính
 
@@ -366,4 +434,4 @@ CREATE TABLE location.dataset_version (version varchar(20) PRIMARY KEY, source v
 | `GET /api/v1/locations/provinces` | Danh sách tỉnh, thành phố. `Cache-Control: public, max-age=86400` |
 | `GET /api/v1/locations/provinces/{code}/wards` | Phường, xã của tỉnh đó (US-14 #2) |
 
-`location.api.resolve(provinceCode, wardCode)` → tên tỉnh, tên phường nếu phường thuộc tỉnh; ngược lại rỗng.
+Module khác dùng use case `DivisionQueryUseCase.resolve(provinceCode, wardCode)` của `location.division` → tên tỉnh, tên phường nếu phường thuộc tỉnh; ngược lại rỗng.

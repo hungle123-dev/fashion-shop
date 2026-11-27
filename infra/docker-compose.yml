@@ -1,4 +1,4 @@
-# Chạy toàn bộ hệ thống (MinIO thêm khi làm tải ảnh, platform.media): docker compose -f infra/docker-compose.yml up --build (QS-10, ADR-013)
+# Chạy toàn bộ hệ thống (MinIO thêm khi làm tải ảnh, common.media): docker compose -f infra/docker-compose.yml up --build (QS-10, ADR-013)
 name: fashion-shop
 
 services:
@@ -51,7 +51,6 @@ services:
       # Chỉ mở trên máy mình (loopback), không lộ ra mạng LAN/Wi-Fi; redis, mailpit cũng vậy
       - "127.0.0.1:${DB_PORT:-5432}:5432"
     volumes:
-      # postgres:18 đổi thư mục dữ liệu: gắn /var/lib/postgresql (ADR-013)
       - pgdata:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U shop -d shop"]

@@ -60,22 +60,24 @@ Loại biến động và tác dụng (khớp bảng 6.5 BRD):
 
 Lý do điều chỉnh (`reason_code`): `PURCHASE` (Nhập hàng), `STOCKTAKE` (Kiểm kê), `DAMAGED` (Hỏng), `LOST` (Mất), `OTHER` (Khác, bắt buộc `note`).
 
-## 3. API nội bộ (`inventory.api`)
+## 3. Use case cho module khác (`inventory.stock`)
 
-Chỉ module khác gọi, không phải HTTP.
+Chỉ module khác gọi, không phải HTTP. Mỗi lệnh một use case trong `inventory.stock.application.port.driving` (SRS 12 mục 6).
 
-| Phương thức | Gọi bởi | Hành vi |
+| Use case | Gọi bởi | Hành vi |
 |---|---|---|
-| `ReservationResult reserve(OrderRef order, List<Line> lines)` | ordering | SRS-INV-01 |
-| `void release(OrderRef order, List<Line> lines)` | ordering | Trừ `reserved`, ghi `RELEASE` |
-| `void ship(OrderRef order, List<Line> lines)` | ordering | Trừ `on_hand` và `reserved`, ghi `SHIP` |
-| `void receiveReturn(OrderRef order, List<Line> lines)` | ordering | Cộng `on_hand`, ghi `RETURN` |
-| `Map<SkuId, StockStatus> statusOf(Collection<SkuId>)` | cart, ordering | SRS-INV-05 |
-| `Map<SkuId, Integer> availableOf(Collection<SkuId>)` | cart | Số khả dụng chính xác |
+| `ReserveStockUseCase` → `ReservationResult` | ordering | SRS-INV-01 |
+| `ReleaseStockUseCase` | ordering | Trừ `reserved`, ghi `RELEASE` |
+| `ShipStockUseCase` | ordering | Trừ `on_hand` và `reserved`, ghi `SHIP` |
+| `ReceiveReturnUseCase` | ordering | Cộng `on_hand`, ghi `RETURN` |
+| `StockQueryUseCase.statusOf(Collection<UUID>)` → `Map<UUID, StockStatus>` | cart, ordering | SRS-INV-05 |
+| `StockQueryUseCase.availableOf(Collection<UUID>)` → `Map<UUID, Integer>` | cart | Số khả dụng chính xác |
+
+Lệnh mang `orderId`, `orderNumber`, `actor` (`common.domain` `Actor`) và danh sách dòng `{skuId, quantity}` (dữ liệu thô, SRS 12 SRS-CODE-14): `stock_movement` cần đủ các cột này.
 
 **SRS-INV-11.** `stock_item` **không** được lưu qua repository Spring Data JDBC. Lưu cả aggregate sẽ `UPDATE` mọi cột, kể cả `reserved` đã đọc trước đó, và ghi đè lần giữ hàng đang chạy song song, dẫn tới bán quá. Mọi thay đổi chỉ đi qua câu SQL có điều kiện ở mục này và SRS-INV-07 (ADR-004).
 
-**Phải** được gọi bên trong giao dịch của người gọi (`Propagation.MANDATORY`). Bốn phương thức đổi tồn kho không tự kiểm tra trùng: `ordering` đảm bảo mỗi chuyển trạng thái đơn chỉ xảy ra một lần (05-ordering SRS-ORD-20).
+**Phải** được gọi bên trong giao dịch của người gọi (`Propagation.MANDATORY`, ngoại lệ có tên ở SRS 12 SRS-CODE-18). Bốn use case đổi tồn kho không tự kiểm tra trùng: `ordering` đảm bảo mỗi chuyển trạng thái đơn chỉ xảy ra một lần (05-ordering SRS-ORD-20).
 
 **SRS-INV-01. Giữ hàng.**
 
@@ -118,7 +120,7 @@ Không trả số lượng chính xác ra API này. SKU không tồn tại bị 
 
 > Trang sản phẩm có danh sách `skuId` từ catalog nên gọi thẳng API này. Catalog không gọi inventory (tránh vòng phụ thuộc, xem 02-catalog SRS-CAT-10).
 
-**SRS-INV-06.** Mỗi khi một thao tác làm SKU đổi giữa `available > 0` và `available = 0`, phát `StockStatusChanged(skuId, inStock, stockVersion)`. Mọi câu cập nhật `stock_item` đều tăng `stock_version`. Catalog nghe để cập nhật bảng đọc lọc size và làm mới cache trang (SRS-DEC-05). Chỉ phát khi qua ngưỡng 0, không phát cho mọi thay đổi. `StockStatusChanged` `implements catalog.api.events.SkuStockStatusChanged`, để catalog nghe mà không phụ thuộc kiểu của inventory (SRS-DEC-11; inventory vốn đã phụ thuộc `catalog`).
+**SRS-INV-06.** Mỗi khi một thao tác làm SKU đổi giữa `available > 0` và `available = 0`, phát `StockStatusChanged(skuId, inStock, stockVersion)`. Mọi câu cập nhật `stock_item` đều tăng `stock_version`. Catalog nhận (qua chuyển tiếp bên dưới) để cập nhật bảng đọc lọc size và làm mới cache trang (SRS-DEC-05). Chỉ phát khi qua ngưỡng 0, không phát cho mọi thay đổi. Catalog không được import kiểu của inventory (inventory vốn đã phụ thuộc `catalog`), nên inventory **tự chuyển tiếp**: listener ở `infrastructure.event` nghe chính `StockStatusChanged` rồi gọi `ApplySkuStockStatusUseCase` của `catalog.listing` (SRS-DEC-11, 02-catalog SRS-CAT-10).
 
 ## 6. Quản trị tồn kho
 
@@ -126,7 +128,7 @@ Quyền: `INVENTORY_VIEW` (xem), `INVENTORY_ADJUST` (sửa). Xem 08-quan-tri.
 
 | API | Mô tả |
 |---|---|
-| `GET /api/admin/v1/stock?sku_code=&status=&page=` | Danh sách SKU: mã SKU, tên sản phẩm, màu, size, `onHand`, `reserved`, `available`, trạng thái. Lọc theo **tiền tố mã SKU** và trạng thái; tên sản phẩm của trang kết quả lấy từ `catalog.api`. Inventory không lưu tên nên không lọc theo tên được: tìm theo tên thì làm ở màn sản phẩm, từ đó mở tồn kho từng SKU |
+| `GET /api/admin/v1/stock?sku_code=&status=&page=` | Danh sách SKU: mã SKU, tên sản phẩm, màu, size, `onHand`, `reserved`, `available`, trạng thái. Lọc theo **tiền tố mã SKU** và trạng thái; tên sản phẩm của trang kết quả lấy từ `SkuQueryUseCase` của `catalog.product`. Inventory không lưu tên nên không lọc theo tên được: tìm theo tên thì làm ở màn sản phẩm, từ đó mở tồn kho từng SKU |
 | `POST /api/admin/v1/stock/{skuId}/adjustments` | SRS-INV-07 |
 | `GET /api/admin/v1/stock/{skuId}/movements?from=&to=&type=&cursor=` | Lịch sử (US-34) |
 | `POST /api/admin/v1/stock/imports/preview` | SRS-INV-09, nhận file CSV |
@@ -146,6 +148,7 @@ Quyền: `INVENTORY_VIEW` (xem), `INVENTORY_ADJUST` (sửa). Xem 08-quan-tri.
 | `SET` | Đặt `on_hand = quantity` (≥ 0) | `SET on_hand = :q WHERE sku_id = :s AND reserved <= :q` |
 
 - `reasonCode` bắt buộc (US-33 #3); `PURCHASE` chỉ đi với `DELTA` dương và ghi loại `RECEIVE`, còn lại ghi `ADJUST`.
+- SKU chưa có dòng `stock_item` (sự kiện `SkuCreated` xử lý bất đồng bộ, có thể chưa tới): chạy `INSERT … ON CONFLICT DO NOTHING` với `on_hand = 0` trước câu cập nhật, cùng giao dịch. SKU không tồn tại trong catalog (`SkuQueryUseCase` không trả) → 404 `NOT_FOUND`.
 - Không cập nhật được dòng nào → 409 `STOCK_BELOW_RESERVED` (US-33 #2).
 - Câu lệnh nguyên tử nên chạy đồng thời với giữ hàng vẫn đúng (US-33 #4).
 - Phát `StockAdjusted` (cho `audit`) và `StockStatusChanged` nếu qua ngưỡng 0.
@@ -157,3 +160,11 @@ Quyền: `INVENTORY_VIEW` (xem), `INVENTORY_ADJUST` (sửa). Xem 08-quan-tri.
 - File UTF-8, có dòng tiêu đề `sku_code,quantity,reason_code,note`, tối đa 5.000 dòng. Mỗi dòng là một điều chỉnh `DELTA`.
 - `preview` kiểm tra từng dòng (SKU có tồn tại, số nguyên khác 0, lý do hợp lệ, kết quả không nhỏ hơn `reserved` tại thời điểm xem trước), lưu kết quả 30 phút trong Redis, trả `previewId`, danh sách dòng hợp lệ (tồn trước, tồn sau) và dòng lỗi (lý do).
 - `apply` áp dụng các dòng hợp lệ, **mỗi dòng một giao dịch riêng** với câu lệnh có điều kiện ở SRS-INV-07; dòng nào lúc áp dụng không còn hợp lệ thì báo lỗi riêng dòng đó. Trả tổng kết số dòng thành công và lỗi.
+
+## 7. Sự kiện phát ra
+
+| Sự kiện | Người nghe |
+|---|---|
+| `StockStatusChanged(skuId, inStock, stockVersion)` | Chính inventory chuyển tiếp sang `ApplySkuStockStatusUseCase` của `catalog.listing` (SRS-INV-06, SRS-DEC-11) |
+| `StockAdjusted` (implements `AuditableEvent`) | audit (SRS-INV-07) |
+| `StockStatusBroadcastRequested` (implements `AuditableEvent`) | audit: nhân viên chạy lệnh phát lại trạng thái (SRS-INV-10) |

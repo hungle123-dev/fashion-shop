@@ -33,9 +33,9 @@ User story: phần giao diện của US-01 – US-49 · NFR: PERF-03, A11Y-01, U
 |---|---|---|---|---|
 | `/` | Máy chủ | 60 giây + tag `home` | index | 41 |
 | `/danh-muc/[...path]` | Máy chủ, mỗi request (HTML phụ thuộc tham số lọc) | Kết quả gọi API cache 60 giây + tag `category:<id>`, `listing` (cache dữ liệu `fetch` của Next.js, theo từng URL API) | Xem SRS-FE-07 | 01 – 03, 05 |
-| `/san-pham/[slugCode]` | Máy chủ | Theo tag `variant:<code>`, `product:<id>` | index | 06 – 09 |
+| `/san-pham/[slugCode]` | Máy chủ | Theo tag `variant:<code>`, `product:<id>`, `category-tree` (breadcrumb và việc hiển thị biến thể phụ thuộc danh mục) | index | 06 – 09 |
 | `/tim-kiem` | Máy chủ, không cache | | `noindex` | 04 |
-| `/trang/[slug]` | Máy chủ | Theo tag `page:<slug>` | index | 42 |
+| `/trang/[slug]` | Máy chủ | Theo tag `page:<id>` (gắn bằng `cacheTag` sau khi đọc được trang, để đổi slug không bỏ sót) | index | 42 |
 | `/gio-hang` | Trình duyệt | | `noindex` | 10 – 12 |
 | `/thanh-toan` | Trình duyệt | | `noindex` | 14 – 19 |
 | `/thanh-toan/ket-qua` | Trình duyệt | | `noindex` | 18 |
@@ -48,13 +48,13 @@ User story: phần giao diện của US-01 – US-49 · NFR: PERF-03, A11Y-01, U
 
 Phần thay đổi liên tục trên trang có cache (tình trạng size, số món trong giỏ, đã đăng nhập hay chưa) là component chạy trên trình duyệt, tải sau HTML.
 
-**Menu danh mục** nằm trong layout chung, render phía máy chủ (link đọc được cho SEO) từ `GET /api/v1/categories/tree`. Kết quả gọi API cache 60 giây + tag `category-tree`. Thêm, sửa, ẩn, đổi vị trí danh mục thì `CatalogContentChanged` mang tag `category-tree` (US-01 #1). API lỗi thì menu hiện thông báo và link thử lại, phần còn lại của trang vẫn hiển thị (SRS-FE-01).
+**Menu danh mục** nằm trong layout chung, render phía máy chủ (link đọc được cho SEO) từ `GET /api/v1/categories/tree`. Kết quả gọi API cache 60 giây + tag `category-tree`. Thêm, sửa, ẩn, đổi vị trí danh mục thì `CategoryChanged` (implements `CacheTagsChanged`) mang tag `category-tree` (US-01 #1). API lỗi thì menu hiện thông báo và link thử lại, phần còn lại của trang vẫn hiển thị (SRS-FE-01).
 
 **Trang `/danh-muc/[...path]`** gọi `categories/resolve` với cache 60 giây + tag `category-tree`: đổi tên hay ẩn một danh mục làm đổi breadcrumb và kết quả 404 của cả nhánh con, nên tag theo id của một danh mục không đủ. Tag `category:<id>`, `listing` ở bảng trên dùng cho lời gọi danh sách sản phẩm.
 
-**SRS-FE-04.** Trang không tồn tại → trang 404 có ô tìm kiếm và link danh mục (`notFound()`, HTTP 404 thật). Backend trả `redirectTo` hoặc URL sản phẩm không chuẩn → `permanentRedirect()`, HTTP **308** (SRS-DEC-10, US-46 #2, US-29 #3). Điều kiện để mã HTTP đúng: SRS-FE-24.
+**SRS-FE-04.** Trang không tồn tại → trang 404 có ô tìm kiếm và link danh mục (`notFound()`, HTTP 404 thật). Backend trả `redirectTo` hoặc URL sản phẩm không chuẩn → `permanentRedirect()`, HTTP **308**, giữ nguyên query string của URL cũ (tham số lọc, trang) (SRS-DEC-10, US-46 #2, US-29 #3). Điều kiện để mã HTTP đúng: SRS-FE-24.
 
-**SRS-FE-05. Làm mới cache.** Route `POST /internal/revalidate` của Storefront nhận `{ "tags": [ … ] }`, kiểm tra header `X-Revalidate-Secret` (so sánh thời gian hằng), gọi `revalidateTag(tag, { expire: 0 })` cho từng tag (Next.js 16 bắt buộc tham số thứ hai; `{ expire: 0 }` để hết hạn ngay khi được gọi từ dịch vụ khác). Nginx không mở `/internal/*` ra ngoài (ADR-012). Backend gọi route này sau commit khi có `CatalogContentChanged`, `ContentChanged`.
+**SRS-FE-05. Làm mới cache.** Route `POST /internal/revalidate` của Storefront nhận `{ "tags": [ … ] }`, kiểm tra header `X-Revalidate-Secret` (so sánh thời gian hằng), gọi `revalidateTag(tag, { expire: 0 })` cho từng tag (Next.js 16 bắt buộc tham số thứ hai; `{ expire: 0 }` để hết hạn ngay khi được gọi từ dịch vụ khác). Nginx không mở `/internal/*` ra ngoài (ADR-012). Backend gọi route này sau commit cho mọi sự kiện `implements CacheTagsChanged` (01 SRS-GEN-30).
 
 **SRS-FE-24. Mã HTTP đúng cho SEO.** Với `/san-pham/[slugCode]`, `/danh-muc/[...path]`, `/trang/[slug]`:
 

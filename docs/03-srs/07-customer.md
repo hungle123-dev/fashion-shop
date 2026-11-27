@@ -98,7 +98,7 @@ Request `{ "email": "…", "password": "…" }`.
 
 1. Xoá bộ đếm sai.
 2. Đổi mã phiên, giữ `recentOrderNumbers` (SRS-GEN-06); lưu `customerId`.
-3. Gọi `cart.api.mergeGuestCart` (04-cart SRS-CART-07), xoá cookie `cart_token`.
+3. Gọi `MergeGuestCartUseCase` của cart (04-cart SRS-CART-07), xoá cookie `cart_token`.
 4. Trả `{ "customer": { "email", "fullName", "emailVerified" }, "cartNotices": [ … ] }`. Frontend tự quay về trang trước đó (US-25 #1).
 
 **SRS-ACC-09. Đăng xuất:** huỷ phiên, xoá cookie phiên và `cart_token` (US-25 #4, US-13 #3).
@@ -119,7 +119,7 @@ Request `{ "email": "…", "password": "…" }`.
 
 ### 3.6. Sổ địa chỉ
 
-Địa chỉ: `{ "fullName", "phone", "provinceCode", "wardCode", "addressLine" }`, kiểm tra như checkout (01-quy-uoc-chung mục 8; phường thuộc tỉnh qua `location.api`). Response có thêm `provinceName`, `wardName`, `isDefault`.
+Địa chỉ: `{ "fullName", "phone", "provinceCode", "wardCode", "addressLine" }`, kiểm tra như checkout (01-quy-uoc-chung mục 8; phường thuộc tỉnh qua `DivisionQueryUseCase` của `location.division`). Response có thêm `provinceName`, `wardName`, `isDefault`.
 
 **SRS-ACC-14.**
 
@@ -129,11 +129,11 @@ Request `{ "email": "…", "password": "…" }`.
 - Sửa, xoá địa chỉ không ảnh hưởng đơn cũ vì đơn lưu ảnh chụp (US-27 #4).
 - Lưu địa chỉ từ checkout (US-15 #2): frontend gọi `POST /api/v1/me/addresses` sau khi đặt hàng thành công (SRS-DEC-08). Sổ đầy thì bỏ qua, không báo lỗi lên trang xác nhận.
 
-## 4. customer.api cho module khác
+## 4. Use case cho module khác
 
 Không có. `ordering` lấy `customerId`, email và trạng thái xác thực email từ `SessionPrincipal` của request hiện tại.
 
-**SRS-ACC-15.** `platform` định nghĩa interface `CustomerPrincipalLoader`; `customer` hiện thực nó (đọc từ bảng `customer`, cache trong request). Nhờ đảo phụ thuộc, `platform` không import `customer`. `emailVerified` luôn đọc mới mỗi request, nên xác thực email ở tab khác có hiệu lực ngay.
+**SRS-ACC-15.** `common.security` định nghĩa interface `CustomerPrincipalLoader`; `customer` hiện thực nó trong `customer.account.infrastructure.adapter` (đọc từ bảng `customer`, cache trong request). Nhờ đảo phụ thuộc, `common` không import `customer`. `emailVerified` luôn đọc mới mỗi request, nên xác thực email ở tab khác có hiệu lực ngay.
 
 ## 5. Sự kiện phát ra
 

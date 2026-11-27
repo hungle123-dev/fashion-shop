@@ -3,15 +3,16 @@
 | Mục | Nội dung |
 |---|---|
 | Tài liệu | Solution Architecture Document (SAD) |
-| Phiên bản | 0.6 |
-| Trạng thái | **Đã duyệt 27/11/2026.** ADR-001 đến ADR-014 đã chấp nhận, xem [danh sách ADR](adr/README.md) |
+| Phiên bản | 0.7 |
+| Trạng thái | **Đã duyệt 27/11/2026.** Bản 0.7 (mục 6, khuôn A1A) duyệt 27/11/2026. ADR-001 đến ADR-015 đã chấp nhận (ADR-002 bị ADR-015 thay thế), xem [danh sách ADR](adr/README.md) |
 | Đầu vào | [BRD](../01-ba/BRD.md), [User story](../01-ba/user-stories.md), [Discovery brief](../00-discovery/02-discovery-brief.md) |
 | Quyết định | [ADR](adr/README.md) |
-| Cập nhật | 27/11/2026 (0.6) |
+| Cập nhật | 27/11/2026 (0.7) |
 
 | Bản | Thay đổi |
 |---|---|
 | 0.1 | Bản đầu |
+| 0.7 | Cấu trúc trong module theo khuôn A1A (SRS-DEC-17, ADR-015 thay ADR-002): module chia context con, mỗi context có `domain`, `application`, `infrastructure`; `shared` + `platform` gộp thành `common`; sự kiện ngược chiều phụ thuộc do phía phát chuyển tiếp (SRS-DEC-11 sửa). Không đổi module hay phụ thuộc. Thay `CatalogContentChanged`, `ContentChanged` bằng interface `CacheTagsChanged` (listener ở `common`, SRS-GEN-30); `audit` nghe interface `AuditableEvent`; thêm bảng `allowedDependencies` (6.2) |
 | 0.6 | Sửa chữ cho khớp SRS, không đổi thiết kế: thêm sự kiện nội bộ `CatalogContentChanged`, `ContentChanged` vào bảng 6.3 và luồng 7.3 (thay cho `ProductChanged`, vốn là sự kiện gửi `audit`); bảng cache 10.3 ghi đúng trang danh mục render mỗi request, chỉ cache dữ liệu API; mục 6.4 ghi domain không phụ thuộc "thư viện lưu trữ" thay cho "JPA" (ADR-014) |
 | 0.5 | Khi viết quy ước code (SRS 12), đã duyệt 26/11/2026: phụ thuộc tính theo **kiểu**, kể cả kiểu sự kiện, nên bỏ hai vòng `ordering ↔ payment`, `catalog ↔ inventory` bằng interface phía nghe (mục 6.2, 6.3, SRS-DEC-11); gói `api` là named interface (mục 6.4, SRS-DEC-12) |
 | 0.4 | Rà soát kỹ thuật 26/11/2026 (đối chiếu source và tài liệu chính thức): ghi khoá idempotency bằng `INSERT … ON CONFLICT DO NOTHING` (mục 7.1); JUnit 6 / `archunit-junit6` (mục 4, 10.5); cột `stock_version` (mục 8.2); Argon2 cần BouncyCastle, header Nginx `always` (mục 10.2); thêm OPEN-6 |
@@ -108,7 +109,7 @@ flowchart LR
 | Vấn đề | Lựa chọn | ADR |
 |---|---|---|
 | Cách chia hệ thống | **Modular monolith**: một ứng dụng backend, chia module theo bounded context | [ADR-001](adr/ADR-001-modular-monolith.md) |
-| Cấu trúc trong module | **Hexagonal**: domain không phụ thuộc framework. Ranh giới kiểm tra bằng Spring Modulith và ArchUnit | [ADR-002](adr/ADR-002-hexagonal-va-kiem-tra-ranh-gioi.md) |
+| Cấu trúc trong module | **Hexagonal**: domain không phụ thuộc framework. Ranh giới kiểm tra bằng Spring Modulith và ArchUnit | [ADR-015](adr/ADR-015-cau-truc-module-theo-context.md) |
 | Lưu trữ | **PostgreSQL**, mỗi module một schema riêng | [ADR-003](adr/ADR-003-postgresql-schema-theo-module.md) |
 | Chống bán quá | **Cập nhật có điều kiện** trong một giao dịch database | [ADR-004](adr/ADR-004-giu-hang-bang-cap-nhat-co-dieu-kien.md) |
 | Sự kiện giữa module, email không mất | **Transactional outbox** bằng bảng lưu sự kiện của Spring Modulith. Chưa dùng message broker | [ADR-005](adr/ADR-005-outbox-chua-dung-broker.md) |
@@ -212,7 +213,7 @@ flowchart TB
 | `settings` | Giá trị cấu hình `CFG-` | `Setting` | CRUD đơn giản |
 | `notification` | Dựng và gửi email theo sự kiện, chống gửi trùng | `EmailMessage` | Đơn giản |
 | `audit` | Ghi nhật ký thao tác quản trị, chỉ thêm, không sửa | `AuditEntry` | Đơn giản |
-| `shared` | Kiểu dùng chung: `Money` (VND), `Email`, `PhoneNumber`, định danh | | Shared kernel, giữ thật nhỏ |
+| `common` | Nền dùng chung. `common.domain` là shared kernel Java thuần: `Money` (VND), `Email`, `PhoneNumber`, `Actor`, khuôn aggregate, sự kiện, lỗi. Các gói còn lại là hạ tầng: web, bảo mật, đồng hồ, sự kiện, ảnh, lọc HTML | | Không phải module nghiệp vụ. `common.domain` giữ thật nhỏ |
 
 "Mức DDD" theo nguyên tắc ở Discovery R8: chỉ dùng mô hình domain đầy đủ ở nơi có nghiệp vụ phức tạp.
 
@@ -250,13 +251,32 @@ flowchart LR
     staff -. sự kiện .-> notification
 ```
 
-- **Mũi tên liền:** gọi đồng bộ qua API công khai của module (interface trong gói `api`).
+- **Mũi tên liền:** gọi đồng bộ qua use case công khai của module (interface trong `application.port.driving` của một context, mục 6.4).
 - **Mũi tên đứt:** sự kiện domain qua outbox, xử lý sau khi giao dịch gốc đã commit.
 - **Không có vòng phụ thuộc đồng bộ.** `payment` gọi đồng bộ `ordering` để đọc đơn (trạng thái, tổng tiền, hạn thanh toán) khi tạo thanh toán. Chiều ngược lại, `ordering` chỉ nói với `payment` bằng sự kiện.
-- **Không có vòng phụ thuộc kiểu, kể cả qua sự kiện** (SRS-DEC-11). Spring Modulith tính phụ thuộc theo kiểu: listener nhận sự kiện của module `X` là phụ thuộc `X`, và `ApplicationModules.verify()` báo vòng (maintainer xác nhận ở [issue #1981](https://github.com/spring-projects/spring-modulith/issues/1981)). Hai mũi tên đứt đi ngược chiều mũi tên liền (`payment → ordering`, `inventory → catalog`) vì vậy dùng **interface phía nghe**: phía nghe khai interface trong `api.events` của mình, sự kiện của phía phát `implements` interface đó. Phụ thuộc kiểu khi đó chỉ còn `payment → ordering` và `inventory → catalog`. Cách làm ở [SRS 12 mục 10.2](../03-srs/12-quy-uoc-code.md#102-sự-kiện-ngược-chiều-phụ-thuộc-srs-code-31).
+- **Không có vòng phụ thuộc kiểu, kể cả qua sự kiện** (SRS-DEC-11). Spring Modulith tính phụ thuộc theo kiểu: listener nhận sự kiện của module `X` là phụ thuộc `X`, và `ApplicationModules.verify()` báo vòng (maintainer xác nhận ở [issue #1981](https://github.com/spring-projects/spring-modulith/issues/1981)). Hai mũi tên đứt đi ngược chiều mũi tên liền (`payment → ordering`, `inventory → catalog`) vì vậy do **phía phát chuyển tiếp**: `payment` nghe chính `PaymentSucceeded` rồi gọi use case của `ordering`; `inventory` nghe chính `StockStatusChanged` rồi gọi use case của `catalog`. Vẫn chạy sau commit, giao dịch riêng, có gửi lại; phụ thuộc kiểu chỉ còn `payment → ordering` và `inventory → catalog`. Cách làm ở [SRS 12 mục 10.2](../03-srs/12-quy-uoc-code.md#102-sự-kiện-ngược-chiều-phụ-thuộc-srs-code-31).
 - `customer --> cart`: khi đăng nhập, `customer` gọi `cart` để gộp giỏ (RULE-CART-06).
 - Thông tin khách (địa chỉ đã lưu) do frontend lấy từ `customer` rồi gửi kèm lệnh đặt hàng, nên `ordering` không phụ thuộc `customer`. Đơn lưu ảnh chụp địa chỉ (RULE-ORD-08).
-- `audit` không vẽ trên sơ đồ cho gọn: **mọi module có thao tác quản trị** (catalog, inventory, ordering, payment, content, settings, staff) đều phát sự kiện cho `audit`.
+- `audit` không vẽ trên sơ đồ: **mọi module có thao tác quản trị** (catalog, inventory, ordering, payment, content, settings, staff) phát sự kiện `implements AuditableEvent` (interface ở `common.domain.event`). `audit` chỉ nghe interface đó, nên không phụ thuộc module nào. Làm mới cache Storefront cũng theo cách này (`CacheTagsChanged`, listener ở `common`).
+
+**Khai báo `allowedDependencies`** (SRS 12 SRS-CODE-04). Modulith tính phụ thuộc theo kiểu, nên module **nghe** sự kiện của module khác cũng phụ thuộc module đó: mũi tên đứt `X -.-> Y` nghĩa là `Y` khai `X`, trừ hai sự kiện do phía phát chuyển tiếp. Bảng này là nguồn cho `package-info.java` và tham số `--deps` của script:
+
+| Module | Gọi đồng bộ | Nghe sự kiện của | `allowedDependencies` |
+|---|---|---|---|
+| `catalog` | | | `common` |
+| `inventory` | catalog, settings | catalog (`SkuCreated`) | `common`, `catalog :: *`, `settings :: *` |
+| `cart` | catalog, inventory, settings | ordering (`OrderCreated`) | `common`, `catalog :: *`, `inventory :: *`, `settings :: *`, `ordering :: *` |
+| `ordering` | catalog, inventory, settings, location | | `common`, `catalog :: *`, `inventory :: *`, `settings :: *`, `location :: *` |
+| `payment` | ordering | ordering (`OrderCancelled`, `OrderReturned`, `LatePaymentRejected`) | `common`, `ordering :: *` |
+| `location` | | | `common` |
+| `customer` | location, cart | | `common`, `location :: *`, `cart :: *` |
+| `staff` | | | `common` |
+| `content` | | | `common` |
+| `settings` | | | `common` |
+| `notification` | ordering | ordering, payment, customer, staff | `common`, `ordering :: *`, `payment :: *`, `customer :: *`, `staff :: *` |
+| `audit` | | `AuditableEvent` (ở `common`) | `common` |
+
+Đã kiểm: bảng không có vòng (`cart → ordering` không vòng vì `ordering` không phụ thuộc `cart`).
 
 ### 6.3. Sự kiện domain
 
@@ -267,50 +287,58 @@ flowchart LR
 | `OrderCancelled` | ordering | payment, notification | Kèm trạng thái trước khi huỷ và lý do. Payment xử lý theo bảng 7.2.1. Email huỷ đơn |
 | `OrderShipped`, `OrderDelivered` | ordering | notification | Email |
 | `OrderReturned` | ordering | payment | Hoàn tiền nếu đã trả online (RULE-ORD-06) |
-| `LatePaymentRejected` | ordering | payment | Thanh toán đến muộn nhưng không khôi phục được đơn. Payment hoàn tiền (RULE-PAY-08) |
-| `PaymentSucceeded` | payment | ordering | Chuyển đơn sang `PLACED`, hoặc thử khôi phục đơn đã huỷ (RULE-PAY-08). **Không** phát cho thanh toán trùng: payment tự hoàn tiền (RULE-PAY-10). Implements `ordering.api.events.OrderPaymentSucceeded`; ordering nghe interface này (SRS-DEC-11) |
+| `LatePaymentRejected` | ordering | payment, notification | Thanh toán đến muộn nhưng không khôi phục được đơn. Payment hoàn tiền (RULE-PAY-08); email báo khách (N-11) |
+| `PaymentSucceeded` | payment | ordering | Chuyển đơn sang `PLACED`, hoặc thử khôi phục đơn đã huỷ (RULE-PAY-08). **Không** phát cho thanh toán trùng: payment tự hoàn tiền (RULE-PAY-10). Payment tự nghe rồi gọi use case của ordering (phía phát chuyển tiếp, SRS-DEC-11) |
 | `DuplicatePaymentRefunding` | payment | notification | Email báo thanh toán trùng đang được hoàn |
 | `RefundSucceeded` | payment | notification | Email hoàn tiền |
-| `CustomerRegistered`, `PasswordResetRequested`, `PasswordChanged` | customer | notification | Email tài khoản |
+| `CustomerRegistered`, `RegistrationAttemptedOnExistingEmail`, `EmailVerificationRequested`, `PasswordResetRequested`, `PasswordChanged` | customer | notification | Email tài khoản |
 | `SkuCreated` | catalog | inventory | Tạo dòng tồn kho 0 cho SKU mới |
-| `StockStatusChanged` | inventory | catalog | SKU chuyển giữa còn hàng và hết hàng: cập nhật bảng đọc lọc size, làm mới cache trang. Implements `catalog.api.events.SkuStockStatusChanged`; catalog nghe interface này (SRS-DEC-11) |
+| `StockStatusChanged` | inventory | catalog | SKU chuyển giữa còn hàng và hết hàng: cập nhật bảng đọc lọc size, làm mới cache trang. Inventory tự nghe rồi gọi use case của catalog (phía phát chuyển tiếp, SRS-DEC-11) |
 | `StaffInvited` | staff | notification | Email mời quản trị |
-| `CatalogContentChanged(tags)` | catalog | chính catalog | Sau commit, gọi Storefront làm mới cache theo tag (luồng 7.3, SRS-FE-05) |
-| `ContentChanged(tags)` | content | chính content | Như trên cho banner, trang tĩnh (`home`, `page:<slug>`, `sitemap`) |
-| `*Changed` (thao tác quản trị, kèm người thực hiện, VD `ProductChanged`, `CategoryChanged`) | các module | audit | Ghi nhật ký |
+| Mọi sự kiện `implements CacheTagsChanged` (VD `CategoryChanged`, `ProductChanged`, `ListingStockChanged`, `BannerChanged`, `PageChanged`) | catalog, content | `common` | Sau commit, gọi Storefront làm mới cache theo tag (luồng 7.3, SRS-FE-05, SRS-GEN-30). Listener chỉ biết interface ở `common.domain.event`, nên `common` không phụ thuộc module nào |
+| Mọi sự kiện `implements AuditableEvent` (thao tác quản trị, kèm người thực hiện; VD `CategoryChanged`, `ProductChanged`, `OrderConfirmed`, `StockAdjusted`, `ManualRefundRecorded`, `StaffSignedIn`) | catalog, inventory, ordering, payment, content, settings, staff | audit | Ghi nhật ký (SRS-ADM-13, 14). Danh sách đầy đủ ở mục "Sự kiện phát ra" của từng SRS module |
 
 ### 6.4. Cấu trúc bên trong một module (Hexagonal)
 
+Theo khuôn của dự án tham khảo A1A (SRS-DEC-17, [ADR-015](adr/ADR-015-cau-truc-module-theo-context.md)). Module chia thành **context con**, mỗi context là một hình lục giác đủ ba tầng:
+
 ```text
-ordering/
-├── api/                      ← phần DUY NHẤT module khác được dùng
-│   ├── OrderingApi.java          (interface truy vấn, lệnh công khai)
-│   └── events/                   (OrderPlaced, OrderCancelled, ...)
-├── domain/                   ← Java thuần, không phụ thuộc Spring, thư viện lưu trữ
-│   ├── Order.java                (aggregate root, giữ luật chuyển trạng thái)
-│   ├── OrderLine.java, OrderStatus.java, OrderNumber.java
-│   └── ShippingFeePolicy.java    (domain service)
-├── application/
-│   ├── port/in/              ← use case: PlaceOrder, CancelOrder, ConfirmOrder, ...
-│   ├── port/out/             ← OrderRepository, InventoryPort, CatalogPort, SettingsPort
-│   └── service/              ← hiện thực use case, quản lý giao dịch
-└── adapter/
-    ├── in/web/               ← REST controller, DTO, ánh xạ lỗi
-    ├── in/event/             ← nghe OrderPaymentSucceeded (interface, SRS-DEC-11), ...
-    ├── in/scheduler/         ← tác vụ huỷ đơn quá hạn
-    └── out/
-        ├── persistence/      ← bảng, ánh xạ, repository adapter
-        └── module/           ← adapter gọi catalog, inventory qua api của chúng
+ordering/                     ← module (bounded context ở mục 6.1)
+├── package-info.java             (khai báo module, phụ thuộc cho phép)
+└── order/                    ← context con, quanh aggregate Order
+    ├── domain/               ← Java thuần, không phụ thuộc Spring, thư viện lưu trữ
+    │   ├── model/                (Order: aggregate root, giữ luật chuyển trạng thái; OrderStatus; ShippingFeePolicy)
+    │   ├── valueobject/          (OrderId, OrderNumber, Viewer)
+    │   ├── event/                (OrderPlaced, OrderCancelled, ...)  ← context khác được nghe
+    │   └── exception/            (OrderNotFoundException, InvalidOrderTransitionException, ...)
+    ├── application/
+    │   ├── port/driving/     ← use case: PlaceOrder, CancelOrder, ConfirmOrderPayment, ...  ← context khác được gọi
+    │   ├── port/driven/      ← OrderRepositoryPort, OrderReadPort, StockPort, ProductPort, ShippingSettingsPort
+    │   ├── service/          ← hiện thực use case, quản lý giao dịch
+    │   └── dto/              ← lệnh, kết quả  ← context khác được dùng
+    └── infrastructure/
+        ├── restapi/          ← REST controller, DTO request/response
+        ├── persistence/      ← bản ghi bảng, Spring Data repository
+        ├── adapter/          ← hiện thực port driven: lưu trữ, gọi catalog, inventory, settings
+        ├── mapper/           ← bản ghi ↔ domain
+        ├── event/            ← listener: nghe sự kiện của context khác, hoặc chuyển tiếp sự kiện của chính mình (SRS-DEC-11)
+        ├── scheduler/        ← tác vụ huỷ đơn quá hạn
+        └── config/           ← @ConfigurationProperties của adapter
 ```
 
-**Quy tắc phụ thuộc** (được test tự động, [ADR-002](adr/ADR-002-hexagonal-va-kiem-tra-ranh-gioi.md)):
+`common` là nền dùng chung cho mọi module: `common.domain` (shared kernel Java thuần) và các khối hạ tầng `id`, `time`, `web`, `security`, `messaging`, `revalidation`, `media`, `html` (SRS 12 mục 2.4).
 
-1. `domain` không import gì ngoài `shared` và thư viện chuẩn Java.
-2. `application` chỉ phụ thuộc `domain` và các port của chính nó.
-3. `adapter` phụ thuộc `application`, không ngược lại.
-4. Module khác chỉ được dùng gói `api` (và `shared`).
+**Quy tắc phụ thuộc** (được test tự động, [ADR-015](adr/ADR-015-cau-truc-module-theo-context.md)):
 
-Spring Modulith mặc định chỉ cho module khác dùng **gói gốc** của module; mọi gói con, kể cả `api`, là nội bộ. Vì vậy `api` và `api.events` được đánh dấu `@NamedInterface`, mỗi module khai phụ thuộc tường minh dạng `"inventory :: api"` trong `@ApplicationModule(allowedDependencies)`. `shared` là một gói phẳng. `platform` lộ ra từng gói con module nghiệp vụ cần (`media`, `html`) bằng named interface (SRS-DEC-12, [SRS 12 mục 3](../03-srs/12-quy-uoc-code.md#3-quy-tắc-phụ-thuộc-và-khai-báo-modulith)). Quy ước code chi tiết cho từng tầng ở [SRS 12](../03-srs/12-quy-uoc-code.md).
+1. `domain` không phụ thuộc `application`, `infrastructure`.
+2. `application` không phụ thuộc `infrastructure`.
+3. `domain` của một context không dùng gì của context khác.
+4. Gọi sang context khác (cùng hay khác module) chỉ qua `application.port.driving` và `application.dto` của bên kia, từ `infrastructure` của bên gọi.
+5. Ngoài luật 4, `infrastructure` chỉ được nghe `domain.event` của context khác.
+6. `domain` chỉ dùng thư viện chuẩn Java, `org.jspecify` và `common.domain`.
+7. `common` không phụ thuộc module nghiệp vụ; `common.domain` là Java thuần.
+
+Spring Modulith mặc định chỉ cho module khác dùng **gói gốc** của module. Vì vậy ba gói `application.port.driving`, `application.dto`, `domain.event` của mỗi context được đánh dấu `@NamedInterface`, và mỗi module khai phụ thuộc tường minh dạng `"inventory :: *"` trong `@ApplicationModule(allowedDependencies)`. `common` là module mở (`OPEN`). Modulith kiểm cấp module, ArchUnit kiểm cấp context. Quy ước code chi tiết cho từng tầng ở [SRS 12](../03-srs/12-quy-uoc-code.md).
 
 ---
 
@@ -324,8 +352,8 @@ sequenceDiagram
     participant B as Trình duyệt
     participant API as ordering (web adapter)
     participant UC as PlaceOrder use case
-    participant CAT as catalog api
-    participant INV as inventory api
+    participant CAT as catalog (use case SkuQuery)
+    participant INV as inventory (use case ReserveStock)
     participant DB as PostgreSQL
 
     B->>API: POST /api/v1/orders<br/>Idempotency-Key: k1<br/>các dòng giỏ, địa chỉ, COD, tổng khách đang thấy
@@ -380,7 +408,7 @@ sequenceDiagram
     B->>ORD: Đặt hàng, chọn online
     ORD->>ORD: Giữ hàng, đơn AWAITING_PAYMENT, hạn = +15 phút
     B->>PAY: POST /api/v1/orders/{id}/payments (Idempotency-Key)
-    PAY->>ORD: Đọc đơn qua ordering.api: trạng thái, tổng, hạn
+    PAY->>ORD: Đọc đơn qua use case của ordering: trạng thái, tổng, hạn
     PAY->>PAY: Đơn còn AWAITING_PAYMENT và chưa quá hạn?<br/>Tạo Payment PENDING, mã tham chiếu duy nhất
     PAY-->>B: URL trang thanh toán (đã ký, hết hạn đúng lúc đơn hết hạn)
     B->>G: Thanh toán
@@ -443,20 +471,20 @@ sequenceDiagram
     alt Trang đã có trong cache của Next.js
         SF-->>U: HTML có sẵn
     else Chưa có hoặc đã bị đánh dấu cũ
-        SF->>API: GET /api/v1/catalog/variants/{slug}
+        SF->>API: GET /api/v1/variants/{code}
         API-->>SF: JSON
         SF-->>U: HTML đầy đủ + JSON-LD
     end
     Note over SF,U: Tình trạng còn hàng theo size được tải thêm trên trình duyệt<br/>để trang HTML không bị cũ về tồn kho
 
     AD->>API: Sửa giá sản phẩm
-    API->>API: Commit, phát CatalogContentChanged(tags)
-    API->>SF: POST /internal/revalidate qua mạng nội bộ (bí mật chung)<br/>tag: product-X1
+    API->>API: Commit, phát ProductChanged (implements CacheTagsChanged)
+    API->>SF: POST /internal/revalidate qua mạng nội bộ (bí mật chung)<br/>tag: product:<id>, variant:<code>, listing, sitemap
     SF->>SF: Đánh dấu cache của trang đó là cũ
 ```
 
 - Thông tin ít thay đổi (tên, ảnh, mô tả, giá) nằm trong HTML được cache để nhanh và tốt cho SEO.
-- Tồn kho thay đổi liên tục nên **không** nằm trong HTML cache, mà được tải riêng.
+- Tồn kho thay đổi liên tục nên **không** nằm trong HTML cache, mà được tải riêng. Ngoại lệ duy nhất: cờ `anySizeInStock` trong JSON-LD, làm mới qua `ListingStockChanged` (tag `variant:<code>`).
 - Khi admin sửa, backend báo Storefront làm mới đúng các trang liên quan (on-demand revalidation). Đáp ứng US-41 #3 (thay đổi hiện trong 1 phút).
 - Đường dẫn làm mới **không** nằm dưới `/api` vì Nginx chuyển mọi `/api/*` sang backend. Nginx cũng không mở `/internal/*` ra ngoài.
 - Việc gọi làm mới chạy trong một người nghe sự kiện sau commit, nên Storefront lỗi tạm thời thì sẽ được gọi lại.
@@ -691,7 +719,7 @@ Mỗi tiêu chí chấp nhận trong user story có mã test tương ứng, ví 
 
 | ID | Rủi ro | Mức | Xử lý |
 |---|---|:-:|---|
-| AR-1 | Giao dịch chung giữa `ordering` và `inventory` làm hai module dính nhau | Vừa | Chấp nhận có chủ đích trong monolith ([ADR-004](adr/ADR-004-giu-hang-bang-cap-nhat-co-dieu-kien.md)). Chỉ đi qua `inventory.api`. Khi tách dịch vụ thì chuyển sang saga |
+| AR-1 | Giao dịch chung giữa `ordering` và `inventory` làm hai module dính nhau | Vừa | Chấp nhận có chủ đích trong monolith ([ADR-004](adr/ADR-004-giu-hang-bang-cap-nhat-co-dieu-kien.md)). Chỉ đi qua use case của `inventory.stock`. Khi tách dịch vụ thì chuyển sang saga |
 | AR-2 | Một dòng `stock_item` bị tranh chấp mạnh khi flash sale | Vừa | Đủ cho MVP. Chặng 4 thử giữ hàng trên Redis hoặc hàng đợi, có ADR riêng |
 | AR-3 | IPN không đến (cổng lỗi, mạng) | Cao | Tác vụ đối soát hỏi cổng định kỳ |
 | AR-4 | Cache HTML hiển thị giá cũ | Thấp | Làm mới theo tag. Checkout luôn tính lại giá (RULE-CHK-06, 07) |
@@ -726,7 +754,7 @@ Mỗi tiêu chí chấp nhận trong user story có mã test tương ứng, ví 
 | NFR-PERF-* | Storefront, catalog, Nginx | ADR-008, ADR-010, ADR-012 | 7.3 |
 | NFR-REL-* | ordering, inventory, payment, notification | ADR-004, 005, 006 | 7.1, 7.2, 7.4 |
 | NFR-SEC-*, NFR-PRI-* | customer, staff, Nginx | ADR-007, ADR-012 | |
-| NFR-MNT-* | Toàn bộ | ADR-001, ADR-002 | |
+| NFR-MNT-* | Toàn bộ | ADR-001, ADR-015 | |
 | NFR-OPS-*, NFR-AVL-01, NFR-DR-01 | Hạ tầng | ADR-013 | |
 
 ---
@@ -740,4 +768,4 @@ Mỗi tiêu chí chấp nhận trong user story có mã test tương ứng, ví 
 | ~~OPEN-3~~ | Spring Data JDBC hay JPA cho lớp lưu trữ | **Đã chốt:** Spring Data JDBC ([ADR-014](adr/ADR-014-spring-data-jdbc.md)) | |
 | OPEN-4 | Nguồn dữ liệu đơn vị hành chính 2025 | Chưa chọn | Chỉ file dữ liệu của module `location` (DEP-03) |
 | OPEN-5 | Dịch vụ email cho bản demo | Chưa chọn | Chỉ adapter email |
-| OPEN-6 | Một backend phục vụ hai realm với hai cookie phiên (`SHOP_SESSION`, `ADMIN_SESSION`) trên hai tên miền (SRS 01 mục 4). Spring Session mặc định chỉ có một cấu hình cookie | Kiểm chứng khi tạo khung dự án; có thể cần `HttpSessionIdResolver` tự viết chọn cookie theo tên miền | Chỉ cấu hình bảo mật ở `platform` |
+| OPEN-6 | Một backend phục vụ hai realm với hai cookie phiên (`SHOP_SESSION`, `ADMIN_SESSION`) trên hai tên miền (SRS 01 mục 4). Spring Session mặc định chỉ có một cấu hình cookie | Kiểm chứng khi tạo khung dự án; có thể cần `HttpSessionIdResolver` tự viết chọn cookie theo tên miền | Chỉ cấu hình bảo mật ở `common.security` |

@@ -2,174 +2,323 @@
 
 | Mục | Nội dung |
 |---|---|
-| Phiên bản | 1.0. **Đã duyệt toàn bộ 27/11/2026.** CODE-Q1 – Q6 thành SRS-DEC-11 – 16; mục 2 – 15 duyệt cùng ngày. Khi code thấy chỗ vướng thì sửa file này kèm lý do |
+| Phiên bản | 2.0. **Viết lại theo khuôn cấu trúc A1A (SRS-DEC-17), duyệt 27/11/2026.** Bản 1.0 (duyệt 27/11/2026) dùng khuôn `api` / `port.in` / `port.out` / `adapter`; lịch sử các điểm đã duyệt giữ ở [mục 1](#1-lịch-sử-quyết-định). Khi code thấy chỗ vướng thì sửa file này kèm lý do |
 | Phạm vi | Backend Java (Spring Boot 4.2, Spring Modulith 2.2). Quy ước frontend viết ở file riêng khi tới chặng frontend |
-| Đầu vào | [SAD](../02-architecture/SAD.md) mục 6.2 – 6.4, [ADR-002](../02-architecture/adr/ADR-002-hexagonal-va-kiem-tra-ranh-gioi.md), [ADR-005](../02-architecture/adr/ADR-005-outbox-chua-dung-broker.md), [ADR-014](../02-architecture/adr/ADR-014-spring-data-jdbc.md), [01-quy-uoc-chung](01-quy-uoc-chung.md), [11-kiem-thu](11-kiem-thu.md) |
-| Cập nhật | 27/11/2026 |
+| Đầu vào | [SAD](../02-architecture/SAD.md) mục 6.2 – 6.4, [ADR-015](../02-architecture/adr/ADR-015-cau-truc-module-theo-context.md), [ADR-005](../02-architecture/adr/ADR-005-outbox-chua-dung-broker.md), [ADR-014](../02-architecture/adr/ADR-014-spring-data-jdbc.md), [01-quy-uoc-chung](01-quy-uoc-chung.md), [11-kiem-thu](11-kiem-thu.md) |
+| Cập nhật | 27/11/2026: sửa theo ba vòng rà soát (bỏ `<module>.shared`; hợp đồng `common` mục 2.4, 2.5, walking skeleton, `SecurityConfig`; phạm vi ArchUnit và ARCH-21 – 23 mục 13; tên bean; savepoint; version chỉ cho aggregate có cột `version`; `CacheTagsChanged`) |
 
-SAD 6.4 quy định module chia thành tầng nào. File này quy định **viết gì vào tầng nào, đặt tên ra sao, theo khuôn nào**, để hai người code cùng một use case ra cùng một cấu trúc. Phần nào có mã `SRS-CODE-` là bắt buộc. Phần nào kiểm được bằng máy đều có test kiến trúc hoặc công cụ ở [mục 13](#13-kiểm-tra-tự-động).
+SAD 6.4 nói một module chia thành những tầng nào. File này quy định **viết gì vào tầng nào, đặt tên ra sao, theo khuôn nào**, để hai người code cùng một use case ra cùng một cấu trúc. Phần nào có mã `SRS-CODE-` là bắt buộc. Phần nào máy kiểm được đều có test kiến trúc hoặc công cụ ở [mục 13](#13-kiểm-tra-tự-động).
 
 ## Mục lục
 
-1. [Điểm cần duyệt trước khi code](#1-điểm-cần-duyệt-trước-khi-code)
-2. [Cấu trúc gói của một module](#2-cấu-trúc-gói-của-một-module)
+1. [Lịch sử quyết định](#1-lịch-sử-quyết-định)
+2. [Cấu trúc gói](#2-cấu-trúc-gói)
 3. [Quy tắc phụ thuộc và khai báo Modulith](#3-quy-tắc-phụ-thuộc-và-khai-báo-modulith)
 4. [Đặt tên](#4-đặt-tên)
 5. [Domain](#5-domain)
 6. [Application](#6-application)
-7. [Adapter vào: web, sự kiện, tác vụ hẹn giờ](#7-adapter-vào-web-sự-kiện-tác-vụ-hẹn-giờ)
-8. [Adapter ra: lưu trữ, gọi module khác](#8-adapter-ra-lưu-trữ-gọi-module-khác)
+7. [Infrastructure phía vào: REST, sự kiện, tác vụ hẹn giờ](#7-infrastructure-phía-vào-rest-sự-kiện-tác-vụ-hẹn-giờ)
+8. [Infrastructure phía ra: lưu trữ, gọi context khác](#8-infrastructure-phía-ra-lưu-trữ-gọi-context-khác)
 9. [Lỗi](#9-lỗi)
 10. [Sự kiện](#10-sự-kiện)
 11. [Java chung](#11-java-chung)
 12. [Test](#12-test)
 13. [Kiểm tra tự động](#13-kiểm-tra-tự-động)
-14. [Module mẫu: khách huỷ đơn (US-23)](#14-module-mẫu-khách-huỷ-đơn-us-23)
-15. [Module CRUD đơn giản](#15-module-crud-đơn-giản)
+14. [Lát cắt mẫu: khách huỷ đơn (US-23)](#14-lát-cắt-mẫu-khách-huỷ-đơn-us-23)
+15. [Module chỉ có một context](#15-module-chỉ-có-một-context)
 
 ---
 
-## 1. Điểm cần duyệt trước khi code
+## 1. Lịch sử quyết định
 
-Viết quy ước này đòi hỏi phải đối chiếu SAD với cách Spring Modulith 2.2 hoạt động thật. Có hai điểm SAD 0.4 chưa tính tới. Cả hai sẽ làm `ApplicationModules.verify()` (ARCH-01) báo lỗi ngay ở walking skeleton.
+### 1.1. Bản 1.0 (26 – 27/11/2026)
 
-| ID | Vấn đề | Bằng chứng | Đề xuất | Phải sửa thêm |
-|---|---|---|---|---|
-| CODE-Q1 | **Vòng phụ thuộc qua kiểu sự kiện.** Modulith tính vòng theo **phụ thuộc kiểu**, không theo lời gọi. Listener nhận `PaymentSucceeded` thì `ordering` phụ thuộc `payment`. SAD 6.2 có hai vòng: `payment → ordering` (gọi đồng bộ, nghe `OrderCancelled`) cộng `ordering → payment` (nghe `PaymentSucceeded`); `inventory → catalog` (gọi đồng bộ, nghe `SkuCreated`) cộng `catalog → inventory` (nghe `StockStatusChanged`) | Maintainer Spring Modulith trả lời issue [#1981](https://github.com/spring-projects/spring-modulith/issues/1981) (19/11/2026): vòng tính theo phụ thuộc kiểu, vòng qua kiểu sự kiện "là vấn đề và phải bị báo lỗi". Issue đóng với nhãn "works as designed". PR #2022 xin bỏ cạnh listener khỏi phép kiểm bị từ chối | **[ĐỀ XUẤT]** Phía nghe khai báo một interface trong `api.events` của chính nó; sự kiện của phía phát `implements` interface đó. Đây là cách maintainer gợi ý. Cụ thể ở [mục 10.2](#102-sự-kiện-ngược-chiều-phụ-thuộc-srs-code-31). Như vậy chiều phụ thuộc luôn đi theo chiều gọi đồng bộ: `payment → ordering`, `inventory → catalog` | SAD 6.2 (ghi chú chiều phụ thuộc kiểu), SAD 6.3, 05-ordering mục 6, 02-catalog (phần nghe `StockStatusChanged`) |
-| CODE-Q2 | **Gói `api` mặc định là nội bộ.** Modulith coi **gói gốc** của module là API. Mọi gói con, kể cả `ordering.api`, là nội bộ. `shared`, `platform` cũng bị coi là module, vì là gói con trực tiếp của `com.fashionshop` | Tài liệu Spring Modulith 2.2, mục "Named Interfaces": "an application module's base package is considered the API package and thus is the only package to allow incoming dependencies from other modules" | Đánh dấu `@NamedInterface` cho `api` và `api.events`, khai báo phụ thuộc theo cú pháp `"module :: tên"`. `shared` là **một gói phẳng** (không có gói con). `platform` lộ ra từng gói con bằng named interface. Chi tiết ở [mục 3.2](#32-khai-báo-modulith-srs-code-04--06) | SAD 6.4 (ghi chú), SRS-GEN-01 |
+| ID | Vấn đề | Quyết định | Trạng thái trong bản 2.0 |
+|---|---|---|---|
+| CODE-Q1 | Sự kiện đi ngược chiều phụ thuộc tạo vòng phụ thuộc kiểu. Spring Modulith tính vòng theo kiểu, kể cả kiểu sự kiện (maintainer trả lời issue [#1981](https://github.com/spring-projects/spring-modulith/issues/1981)) | SRS-DEC-11: interface phía nghe trong `api.events` | **Thay cách làm.** Không còn `api.events`; sự kiện nằm trong `domain.event`, và domain không được phụ thuộc context khác. Cách mới: phía phát tự chuyển tiếp ([mục 10.2](#102-sự-kiện-ngược-chiều-phụ-thuộc-srs-code-31)) |
+| CODE-Q2 | Modulith coi gói con của module là nội bộ | SRS-DEC-12: `api`, `api.events` là named interface | **Thay cách làm.** Named interface đặt ở `application.port.driving`, `application.dto`, `domain.event` của từng context ([mục 3.2](#32-khai-báo-modulith-srs-code-04--06)) |
+| CODE-Q3 | Annotation có thể nằm sai tầng | SRS-DEC-13: ARCH-16 | Giữ, đổi tên gói |
+| CODE-Q4 | Chưa có quy tắc đặt tên trong thân code | SRS-DEC-14: SRS-CODE-34 | Giữ nguyên |
+| CODE-Q5 | Secret, lỗi định dạng chỉ bị bắt ở CI | SRS-DEC-15: lefthook, gitleaks | Giữ nguyên |
+| CODE-Q6 | Dựng module bằng tay dễ lệch khuôn | SRS-DEC-16: `scripts/new-module.py`, một cách đăng ký bean | Giữ, script sinh khuôn mới |
 
-**Đã duyệt 26/11/2026:** CODE-Q1 thành `SRS-DEC-11`, CODE-Q2 thành `SRS-DEC-12` trong [README](README.md). Đã sửa SAD 0.5 (mục 6.2, 6.3, 6.4), 01 (SRS-GEN-01, 15), 02 (SRS-CAT-10, mục 8), 03 (SRS-INV-06), 05 (SRS-ORD-16), 06 (chỗ phát `PaymentSucceeded`, mục 11), 11 (ARCH-01).
+### 1.2. Bản 2.0: chuyển sang khuôn A1A (CODE-Q7, SRS-DEC-17)
 
-### Bổ sung 27/11/2026: học từ một dự án thực tế
+Chủ dự án chọn học theo cấu trúc của một dự án ERP chạy production (dự án công ty, gọi là **A1A**, không chép code). Hai phần chuẩn nhất của A1A là module `ems` (nhiều context, kiến trúc được test) và `common` (nền dùng chung). Bản 2.0 chuyển **toàn bộ** sang khuôn đó, không giữ song song khuôn cũ.
 
-Đối chiếu với một dự án Spring Boot đang chạy production, dùng cùng kiến trúc DDD + Hexagonal + Clean Architecture (dự án của công ty, không ghi tên). Có hai điểm dự án đó làm tốt và quy ước này chưa có. Có thêm hai điểm dự án đó gặp sự cố, quy ước này nên chặn trước. Cả bốn điểm đã được duyệt, xem đoạn ngay sau bảng.
+Lấy từ A1A:
 
-Một quy tắc của dự án đó đã có sẵn ở đây nên không tách thành điểm riêng: "module khác chỉ được nghe domain event, không đụng model". Quy tắc này đã được ARCH-01 bảo đảm, vì `api` và `api.events` chỉ chứa interface và record sự kiện (SRS-DEC-12).
+| Thứ | Cách làm |
+|---|---|
+| Chia module | Module nghiệp vụ chia thành **context con**, mỗi context đủ ba tầng `domain`, `application`, `infrastructure` |
+| Tên tầng | `domain/{model, valueobject, event, exception}`, `application/{port/driving, port/driven, service, dto}`, `infrastructure/{restapi, persistence, adapter, mapper, event, scheduler, config}` |
+| Nền dùng chung | Một gói `common` thay cho `shared` + `platform`. `common.domain` là shared kernel Java thuần |
+| Use case | Interface lệnh kế thừa `UseCase<Command, View>`; truy vấn gom vào `…QueryUseCase` |
+| Aggregate | Kế thừa `AggregateRoot`, tự ghi sự kiện (`registerEvent`), service lấy ra và phát (`pullDomainEvents`) |
+| Lỗi | Mỗi lỗi nghiệp vụ một class trong `domain/exception` |
+| Gọi context khác | Bên gọi khai port `driven` của mình; adapter của bên gọi gọi use case `driving` của bên kia |
+| Luật kiến trúc | 7 luật của test kiến trúc `ems` và `common`, áp cho **mọi** module |
 
-| ID | Vấn đề | Bằng chứng | Đề xuất | Phải sửa thêm |
-|---|---|---|---|---|
-| CODE-Q3 | **Annotation có thể nằm sai tầng.** ARCH-15 kiểm tên class theo gói, nhưng không kiểm annotation. Một class gắn `@RestController` hay `@Scheduled` mà tên không theo hậu tố, đặt trong `application.service`, vẫn lọt | Dự án tham khảo có test "`@RestController` chỉ nằm trong gói `restapi`" | **[ĐỀ XUẤT]** Thêm ARCH-16: `@RestController`, `@Controller` chỉ trong `..adapter.in.web..`; `@ApplicationModuleListener`, `@EventListener` chỉ trong `..adapter.in.event..`; `@Scheduled` chỉ trong `..adapter.in.scheduler..` | Mục 13, [11-kiem-thu](11-kiem-thu.md) mục 2 |
-| CODE-Q4 | **Chưa có quy tắc đặt tên bên trong thân code.** SRS-CODE-07 đến 09 mới nói tên class, phương thức domain và test. Chưa nói tên biến và hàm phụ | Dự án tham khảo ghi rõ quy tắc này, sau khi người review chê các tên như `round2`, `yesNo` | **[ĐỀ XUẤT]** Thêm SRS-CODE-34 vào mục 4. (1) Đặt tên theo ý nghĩa nghiệp vụ, không theo cách cài đặt: `roundToTwoDecimals`, không `round2`. (2) Hàm trả `boolean` bắt đầu bằng `is`, `has`, `can`, `should`. (3) Số đo mà kiểu không nói được đơn vị thì ghi đơn vị vào tên: `timeoutSeconds`, `weightGrams`. Tiền đã có `Money` nên không cần. (4) Không dùng `data`, `obj`, `tmp`, `val`, `res`, `flag`, `list1`. Tên một chữ chỉ dùng trong lambda ngắn. (5) Đổi tên phải đổi trọn: nơi gọi, test (cả `@DisplayName`), Javadoc, comment và mã trong tài liệu SRS. Tìm lại tên cũ trước khi xong | Mục 4 |
-| CODE-Q5 | **Lỗi định dạng và secret lộ chỉ bị bắt ở CI.** Đến lúc CI báo thì secret đã nằm trong lịch sử git, phải xoá bằng cách viết lại lịch sử và đổi khoá | Dự án tham khảo chạy git hook: pre-commit quét secret và kiểm định dạng; pre-push compile và chạy unit test. CI chạy lại đúng các kiểm tra đó | **[ĐỀ XUẤT]** Dùng lefthook (một file nhị phân, không phụ thuộc Node hay Java, hợp với repo có cả backend và hai ứng dụng Next.js). Pre-commit: `gitleaks` quét phần đã stage, Spotless trên file Java đã đổi. Pre-push: `./mvnw test` (chỉ Surefire, không container, vài giây theo SRS-CODE-33). CI chạy lại cả hai vì hook có thể bị bỏ qua bằng `--no-verify`. Thêm SCAN-01: `gitleaks` quét toàn repo trong CI | Mục 13, [11-kiem-thu](11-kiem-thu.md) |
-| CODE-Q6 | **Dựng module bằng tay dễ lệch khuôn.** Có 12 module, mỗi module có chừng 15 gói, kèm các `package-info` bắt buộc ở mục 3.2. Thiếu một named interface thì đến lúc chạy `verify()` mới biết | Dự án tham khảo có lệnh dựng khung module, nhưng các module cũ vẫn mỗi module một kiểu. Ví dụ: đăng ký bean bằng `@Service` ở module này, bằng class cấu hình ở module khác | **[ĐỀ XUẤT]** Viết script `scripts/new-module` sinh khung theo mục 2.1 (module đầy đủ) hoặc mục 15 (module CRUD), kèm `package-info` và một module test rỗng. Viết ở walking skeleton, dùng cho mọi module sau đó. Một cách đăng ký bean duy nhất: `@Service` / `@Component` trên class package-private (ARCH-11) | Mục 2, mục 15 |
+Giữ của dự án, vì đây là công nghệ hoặc hợp đồng đã chốt, không phải cấu trúc:
 
-**Đã duyệt 27/11/2026:** CODE-Q3 – Q6 thành `SRS-DEC-13` – `16` trong [README](README.md). Đã đưa vào các chỗ sau:
-- mục 2: SRS-CODE-35;
-- mục 4: SRS-CODE-34;
-- mục 11: dòng "Bean";
-- mục 13: ARCH-16, HOOK-01, SCAN-01;
-- [11-kiem-thu](11-kiem-thu.md): ARCH-16 và dòng kiểm tra trước khi commit.
+| Thứ | A1A | Dự án này | Lý do |
+|---|---|---|---|
+| Lưu trữ | JPA, SQL Server | Spring Data JDBC, PostgreSQL | ADR-014, ADR-003 |
+| Lombok, MapStruct | Có | Không. Dùng `record`, mapper viết tay | Java 25 có `record`; không sinh code ngầm |
+| Body response | Bọc `UIApiResponse` | Body trần, lỗi theo RFC 9457 | Hợp đồng API ở SRS 01 và `api/openapi.yaml` |
+| Mã lỗi | Exception không mang mã, mỗi module một handler | Exception riêng **kế thừa** `DomainException(ErrorCode)`, một handler chung | Trả đúng mã lỗi SRS 01 mục 3.1 |
+| Spring Modulith | Không có | Giữ cho bảng sự kiện (ADR-005) và `verify()` | Modulith là công cụ kiểm ranh giới module, không áp cấu trúc riêng |
+
+Không lấy những chỗ A1A tự ghi nhận là nợ kỹ thuật:
+- import xuyên vào domain, infrastructure của module khác;
+- port `driven` lộ kiểu Spring (`Page`), `application` dùng `common.web`;
+- sự kiện domain gọi `Instant.now()`, `UUID.randomUUID()`;
+- service vài nghìn dòng;
+- test kiến trúc chỉ phủ một module.
+
+Các luật ở mục 3 chặn những chỗ này bằng test.
 
 ---
 
-## 2. Cấu trúc gói của một module
+## 2. Cấu trúc gói
 
-### 2.1. Module đầy đủ (`inventory`, `ordering`, `payment`)
+### 2.1. Cấp ứng dụng
 
 ```text
-com/fashionshop/ordering/
-├── package-info.java                    @ApplicationModule(allowedDependencies = …)   ← gói gốc CHỈ có file này
-├── api/
-│   ├── package-info.java                @NamedInterface("api")
-│   ├── OrderingApi.java                 interface cho module khác gọi đồng bộ
-│   ├── OrderForPayment.java             record trả ra
-│   └── events/
-│       ├── package-info.java            @NamedInterface("events")
-│       ├── OrderPlaced.java             record sự kiện do ordering phát
-│       ├── OrderCancelled.java
-│       └── OrderPaymentSucceeded.java   interface sự kiện ordering cần NGHE (CODE-Q1)
-├── domain/
-│   ├── Order.java                       aggregate root
-│   ├── OrderId.java, OrderNumber.java   value object (record)
-│   ├── OrderLine.java, OrderStatus.java, CancelReason.java
-│   ├── StatusChange.java                một dòng lịch sử, aggregate sinh ra khi chuyển trạng thái
-│   ├── Viewer.java                      ai đang xem đơn (SRS-ORD-11)
-│   └── ShippingFeePolicy.java           domain service
-├── application/
-│   ├── port/in/
-│   │   ├── PlaceOrderUseCase.java       + PlaceOrderCommand.java
-│   │   ├── CancelOrderUseCase.java      + CancelOrderCommand.java
-│   │   ├── GetOrderQuery.java
-│   │   └── OrderView.java               kết quả trả cho adapter vào
-│   ├── port/out/
-│   │   ├── OrderRepository.java         lưu, nạp aggregate
-│   │   ├── OrderReadModel.java          truy vấn danh sách, lọc (không qua aggregate)
-│   │   ├── InventoryPort.java, CatalogPort.java, SettingsPort.java, LocationPort.java
-│   └── service/
-│       ├── CustomerOrderService.java    hiện thực use case phía khách
-│       └── AdminOrderService.java       hiện thực use case quản trị (@PreAuthorize)
-└── adapter/
-    ├── in/
-    │   ├── web/                         OrderController, AdminOrderController, *Request, *Response
-    │   ├── event/                       PaymentEventListener
-    │   ├── scheduler/                   CancelOverdueOrdersJob (JOB-01)
-    │   └── module/                      OrderingApiAdapter implements OrderingApi
-    └── out/
-        ├── persistence/                 OrderRecord, OrderRecordRepository, OrderRecordMapper,
-        │                                OrderPersistenceAdapter, JdbcOrderReadModel
-        └── module/                      InventoryModuleAdapter, CatalogModuleAdapter, …
+com/fashionshop/
+├── ShopApplication.java
+├── common/                       nền dùng chung (mục 2.4)
+├── catalog/                      module nghiệp vụ = bounded context (SAD 6.1)
+│   ├── package-info.java         @ApplicationModule(allowedDependencies = …)   ← gói gốc CHỈ có file này
+│   ├── category/                 context con
+│   ├── product/                  context con
+│   └── listing/                  context con
+├── ordering/
+│   ├── package-info.java
+│   └── order/
+└── settings/
+    ├── package-info.java
+    └── setting/
 ```
 
-`resources/db/migration/ordering/V202611261000__tao_bang_don_hang.sql` (SRS-GEN-23).
+**SRS-CODE-01.** Gói gốc module chỉ có `package-info.java`. Gói cấp hai là **context con**, gói cấp ba là tầng. Đường dẫn mọi class có cùng dạng `com.fashionshop.<module>.<context>.<tầng>.…`. `@ApplicationModule` chỉ đặt ở gói gốc module: đặt ở gói con sẽ biến gói đó thành module lồng (Spring Modulith), phá ranh giới đã chốt.
 
-### 2.2. Mỗi gói chứa gì
+Không có gói dùng chung giữa các context trong một module (không `<module>.shared`). Kiểu mà nhiều module cần thì vào `common.domain`; context cần dữ liệu của context khác thì gọi qua `driving`/`dto` như với module khác (SRS-CODE-37). Một luật cho mọi quan hệ giữa context, không ngoại lệ.
+
+**SRS-CODE-36. Context con.** Một context là một mảng nghiệp vụ, thường xoay quanh một aggregate, có bảng riêng. Module có một mảng vẫn có một context, để mọi module cùng một khuôn và một bộ luật ArchUnit ([mục 15](#15-module-chỉ-có-một-context)). Danh sách chốt:
+
+| Module | Context | Nội dung (bảng ở SRS module) |
+|---|---|---|
+| `catalog` | `category` | Cây danh mục, chuyển hướng path (`category`, `category_redirect`) |
+| | `product` | Sản phẩm, biến thể, SKU, ảnh, bảng size (`product`, `product_category`, `variant`, `variant_image`, `sku`, `size_chart`) |
+| | `listing` | Bảng đọc lọc và tìm kiếm (`listing_variant`, `sku_stock_state`) |
+| `inventory` | `stock` | `stock_item`, `stock_movement` |
+| `cart` | `cart` | `cart`, `cart_line` |
+| `ordering` | `order` | Báo giá, đặt hàng, vòng đời đơn (`orders`, `order_line`, `order_status_history`, `order_note`) |
+| `payment` | `payment` | `payment` (chứa `refund`), `gateway_message`, adapter VNPay và giả lập |
+| `location` | `division` | Đơn vị hành chính (`province`, `ward`, `dataset_version`) |
+| `customer` | `account` | Tài khoản, token, sổ địa chỉ (`customer`, `account_token`, `address`) |
+| `staff` | `account` | `staff_user`, `staff_role`, `invitation`, `recovery_code` |
+| `content` | `banner`, `page` | Hai aggregate độc lập |
+| `settings` | `setting` | `setting` |
+| `notification` | `email` | `sent_email` |
+| `audit` | `log` | `audit_entry` |
+
+**Phụ thuộc giữa các context trong một module không được vòng** (ARCH-20). Spring Modulith chỉ kiểm vòng giữa module, nên luật này do ArchUnit giữ. Catalog là module duy nhất có nhiều context, chiều phụ thuộc chốt như sau:
+
+```text
+listing ──> product ──> category
+   └──────────────────────^
+```
+
+- `product` dùng `category`: breadcrumb trang sản phẩm, kiểm danh mục khi gán.
+- `listing` dùng `product` và `category`: dựng dòng bảng đọc, dựng lại toàn bộ (SRS-CAT-10). Thay đổi của hai context kia tới `listing` bằng **sự kiện domain** nghe đồng bộ, cùng giao dịch (SRS-CODE-21), nên `product`, `category` không biết `listing`.
+- `category` không dùng ai. Xoá danh mục còn danh mục con hoặc còn sản phẩm (`CATEGORY_NOT_EMPTY`) do khoá ngoại không có `ON DELETE` (mặc định `NO ACTION`) của `category.parent_id`, `product.primary_category_id`, `product_category.category_id` chặn. Adapter của `category` đổi lỗi vi phạm khoá ngoại **theo tên ràng buộc** của ba cột này thành `CategoryNotEmptyException`, không cần hỏi `product`; lỗi khoá ngoại khác để nguyên. `category_redirect.category_id` có `ON DELETE CASCADE` nên không chặn xoá.
+- `inventory` chuyển tiếp `StockStatusChanged` vào `ApplySkuStockStatusUseCase` của `listing` (SRS-DEC-11).
+- API nào thuộc context nào: 02-catalog mục 5. API đọc cần dữ liệu của nhiều context (chi tiết biến thể, sitemap) đặt ở `listing`, context phía trên cùng.
+
+### 2.2. Một context
+
+Ví dụ `catalog.category`, gồm cả những class sẽ có ở lát quản trị:
+
+```text
+catalog/category/
+├── domain/
+│   ├── model/                    Category (aggregate root)
+│   ├── valueobject/              CategoryId, CategoryOutline, CategoryTree, CategoryNode, CategorySeo, CategoryPath
+│   ├── event/                    package-info @NamedInterface("category-event"); CategoryChanged
+│   └── exception/                CategoryNotFoundException, CategoryCycleException, CategoryNotEmptyException,
+│                                 SlugTakenException
+├── application/
+│   ├── port/
+│   │   ├── driving/              package-info @NamedInterface("category-driving")
+│   │   │                         CategoryQueryUseCase, CreateCategoryUseCase, MoveCategoryUseCase
+│   │   └── driven/               CategoryReadPort (findAllOutlines, findRedirect), CategoryRepositoryPort
+│   ├── service/                  CategoryQueryService, CreateCategoryService, MoveCategoryService
+│   └── dto/                      package-info @NamedInterface("category-dto")
+│                                 CategoryNodeView, CategoryResolutionView, CategoryLinkView, CreateCategoryCommand
+└── infrastructure/
+    ├── restapi/                  CategoryController, AdminCategoryController
+    │   └── uidto/                CreateCategoryRequest
+    │       └── response/         CategoryNodeResponse, CategoryResolutionResponse (nhánh tìm thấy),
+    │                             CategoryRedirectResponse, CategoryLinkResponse
+    ├── persistence/
+    │   ├── entity/               CategoryJdbcEntity
+    │   └── repository/           CategoryJdbcRepository
+    ├── adapter/                  CategoryReadJdbcAdapter, CategoryPersistenceAdapter
+    ├── mapper/                   CategoryMapper
+    ├── event/                    (listener sự kiện, khi có)
+    ├── scheduler/                (tác vụ hẹn giờ, khi có)
+    └── config/                   (cấu hình của adapter, khi có)
+```
+
+`resources/db/migration/catalog/V<yyyyMMddHHmm>__tao_bang_danh_muc.sql`: migration vẫn theo **module**, không theo context (SRS-GEN-23, ADR-003).
+
+### 2.3. Mỗi gói chứa gì
 
 | Gói | Chứa | Không chứa |
 |---|---|---|
-| gốc | Chỉ `package-info.java` (**SRS-CODE-01**) | Mọi class. Class ở gói gốc tự động thành API công khai |
-| `api` | Interface lời gọi đồng bộ, record trả ra, record lệnh nếu cần | Kiểu domain, annotation Spring, logic |
-| `api.events` | Record sự kiện module phát; interface sự kiện module nghe (CODE-Q1) | Logic |
-| `domain` | Aggregate, entity, value object, domain service, enum nghiệp vụ | Spring, JDBC, Jackson, `api`, I/O, đọc giờ hệ thống |
-| `application.port.in` | Interface use case, record lệnh (`…Command`), record kết quả (`…View`) | Hiện thực |
-| `application.port.out` | Interface module cần từ bên ngoài | Hiện thực, kiểu của thư viện lưu trữ |
-| `application.service` | Hiện thực use case, giao dịch, phân quyền, phát sự kiện | SQL, HTTP, Jackson |
-| `adapter.in.web` | Controller, DTO request/response, ánh xạ DTO ↔ lệnh/kết quả | Logic nghiệp vụ, gọi `port.out` trực tiếp |
-| `adapter.in.event` | Listener sự kiện của module khác, gọi use case | Logic nghiệp vụ |
-| `adapter.in.scheduler` | Tác vụ `@Scheduled`, gọi use case | Logic nghiệp vụ |
-| `adapter.in.module` | Hiện thực interface trong `api` của module, gọi `port.in` | Logic nghiệp vụ |
-| `adapter.out.persistence` | Bản ghi lưu trữ, Spring Data repository, mapper, SQL `JdbcClient` | Luật nghiệp vụ |
-| `adapter.out.module` | Hiện thực `port.out` bằng cách gọi `api` của module khác | Luật nghiệp vụ |
-| `adapter.out.<hệ thống>` | Gọi hệ thống ngoài: `adapter.out.gateway` (VNPay), `adapter.out.mail` (SMTP) | Luật nghiệp vụ |
+| gốc module | Chỉ `package-info.java` | Mọi class |
+| `domain.model` | Aggregate root, entity, enum nghiệp vụ, domain service (`…Policy`) | Spring, JDBC, Jackson, I/O, đọc giờ hệ thống |
+| `domain.valueobject` | Value object (`record`, hoặc `final class` bất biến, SRS-CODE-11), id của aggregate | Như trên |
+| `domain.event` | Record sự kiện context phát ra | Logic, kiểu không phải JDK hay `common.domain` |
+| `domain.exception` | Exception nghiệp vụ, kế thừa `DomainException` | |
+| `application.port.driving` | Interface use case: cửa vào của context | Hiện thực |
+| `application.port.driven` | Interface context cần từ bên ngoài: lưu trữ, đọc, context khác, hệ thống ngoài | Hiện thực, kiểu Spring, kiểu lưu trữ |
+| `application.service` | Hiện thực use case: giao dịch, phân quyền, điều phối, phát sự kiện | SQL, HTTP, Jackson, `common.web` |
+| `application.dto` | `…Command`, `…Query` (đầu vào), `…View` (kết quả) | Kiểu domain (ARCH-12) |
+| `infrastructure.restapi` | Controller | Logic nghiệp vụ, gọi port `driven` |
+| `infrastructure.restapi.uidto` | `…Request` (Bean Validation) | |
+| `infrastructure.restapi.uidto.response` | `…Response` | |
+| `infrastructure.persistence.entity` | Bản ghi Spring Data JDBC, khớp 1-1 với bảng | Luật nghiệp vụ |
+| `infrastructure.persistence.repository` | Interface Spring Data repository | |
+| `infrastructure.adapter` | Hiện thực port `driven`: lưu trữ, truy vấn `JdbcClient`, gọi context khác, hệ thống ngoài (VNPay, SMTP) | Luật nghiệp vụ |
+| `infrastructure.mapper` | Đổi bản ghi ↔ domain | |
+| `infrastructure.event` | Listener sự kiện, gọi use case | Logic nghiệp vụ |
+| `infrastructure.scheduler` | Tác vụ `@Scheduled`, gọi use case | Logic nghiệp vụ |
+| `infrastructure.config` | `@ConfigurationProperties` của adapter (VD thuộc tính VNPay) | |
 
-**SRS-CODE-02.** Không tạo gói ngoài danh sách trên (`util`, `helper`, `common`, `config` trong module). Cấu hình riêng của một adapter (VD thuộc tính VNPay) đặt cạnh adapter đó.
+**SRS-CODE-02.** Không tạo gói ngoài danh sách trên: không `util`, `helper`, `common`, `impl` trong module (ARCH-14).
 
-**SRS-CODE-03.** Module chỉ thêm gói khi dùng tới: module không có tác vụ hẹn giờ thì không có `adapter/in/scheduler`.
+**SRS-CODE-03.** Gói ngoài bộ mặc định của script (SRS-CODE-35) chỉ tạo khi dùng tới: context không có tác vụ hẹn giờ thì không có `infrastructure/scheduler`. Gói tạo tay phải có `package-info.java` với `@NullMarked` (ARCH-22). Gói mặc định mà context không dùng (VD `restapi` của context không có API) thì xoá đi.
 
-**SRS-CODE-35.** Module mới dựng bằng `scripts/new-module <tên> [--crud]`, không dựng tay (SRS-DEC-16). Script sinh các phần sau:
-- cây gói theo mục 2.1, hoặc theo mục 15 khi có `--crud`;
-- các `package-info.java` bắt buộc ở mục 3.2 (`@ApplicationModule`, `@NamedInterface`, `@NullMarked`);
-- thư mục migration của module;
-- một test module rỗng `<Module>ModuleIT`.
+**SRS-CODE-35.** Module và context mới dựng bằng script, không dựng tay (SRS-DEC-16):
 
-Script được viết ở walking skeleton. Khi khuôn ở mục 2 hoặc mục 15 đổi, phải sửa script trong cùng commit.
+```bash
+python scripts/new-module.py <module> --context <context> [--deps a,b]   # module mới, kèm context đầu tiên
+python scripts/new-module.py <module> --context <context>                # thêm context vào module đã có
+```
+
+Script sinh:
+- 10 gói mặc định của context: `domain/{model, valueobject, event, exception}`, `application/{port/driving, port/driven, service, dto}`, `infrastructure/{restapi, adapter}`, mỗi gói một `package-info.java` (`@NullMarked`, ba gói công khai thêm `@NamedInterface`, mục 3.2);
+- với module mới: `package-info.java` gốc (`@ApplicationModule`), migration tạo schema (SRS-GEN-23), test module rỗng `<Module>ModuleIT`.
+
+Script không dùng cho `common` và từ chối tên context `shared`, `common`.
+
+Khuôn ở mục 2 đổi thì sửa script trong cùng commit.
+
+### 2.4. `common`
+
+```text
+common/
+├── package-info.java             @ApplicationModule(type = OPEN)
+├── domain/                       shared kernel, Java thuần (mục 2.5)
+│   ├── model/                    AggregateRoot, Entity, ValueObject
+│   ├── valueobject/              Money, Email, PhoneNumber, Actor, ActorType (SRS-GEN-15)
+│   ├── event/                    DomainEvent, DomainEventPublisher, AuditableEvent, CacheTagsChanged
+│   ├── error/                    ErrorCode, DomainException
+│   ├── usecase/                  UseCase, VoidUseCase, Command, Query
+│   └── id/                       IdGenerator
+├── id/                           UuidV7IdGenerator (hiện thực IdGenerator, bean)
+├── time/                         TimeConfig: bean Clock UTC
+├── web/                          ProblemDetailsHandler, RequestIdFilter
+│   └── restapi/                  StatusController, StatusResponse
+├── security/                     SecurityConfig, SessionPrincipal, SessionPrincipalResolver, SessionWriter, xử lý 401/403
+├── messaging/                    SpringDomainEventPublisher, EventRepublishJob (JOB-04), EventArchiveCleanupJob (JOB-08)
+├── revalidation/                 nghe CacheTagsChanged, gọi Storefront (SRS-GEN-30)
+├── media/                        MediaStore, xử lý ảnh, MediaCleanupJob (JOB-07) (SRS-GEN-25)
+│   └── restapi/                  UploadController (POST /api/admin/v1/uploads/images)
+└── html/                         HtmlSanitizer (SRS-GEN-26)
+```
+
+**Walking skeleton gồm:** `common.domain` (đủ mục 2.5; `Money`, `Email`, `PhoneNumber` làm ở lát đầu tiên cần chúng), `common.id`, `common.time`, `common.web` (`ProblemDetailsHandler`, `RequestIdFilter` có `@Order(Ordered.HIGHEST_PRECEDENCE)` để chạy trước Spring Security, đặt `requestId` vào MDC và request attribute cho handler lỗi và handler 401/403 đọc, `StatusController`), `common.security.SecurityConfig`, `common.messaging.SpringDomainEventPublisher`, migration `common` (`event_publication`, `event_publication_archive`), test kiến trúc. Phần còn lại làm ở lát cần chúng: JOB-04, JOB-08 cùng ShedLock (thêm dependency, bảng `shedlock`) ở lát đầu tiên có `@ApplicationModuleListener`; `SessionPrincipalResolver`, `SessionWriter`, Spring Session ở lát customer hoặc ordering; `revalidation` ở lát đầu tiên phát `CacheTagsChanged`; `media`, `html` ở lát quản trị catalog; `spring-boot-starter-mail` ở lát notification.
+
+**`SecurityConfig` ở walking skeleton:** `GET /api/v1/**` `permitAll`; `/actuator/health/**` `permitAll` (healthcheck của Dockerfile); `/api/admin/**` `authenticated`; còn lại `denyAll`. CSRF bằng `CookieCsrfTokenRepository.withHttpOnlyFalse()` (cookie `XSRF-TOKEN`, SRS-GEN-07) và cấu hình cho SPA (`csrf(c -> c.spa())` của Spring Security 7, kiểm khi code; mặc định `XorCsrfTokenRequestAttributeHandler` sẽ từ chối giá trị cookie gửi thẳng), bỏ qua `/api/webhooks/**`. `dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()` để lỗi thoát từ filter vẫn ra 500 chứ không thành 401. Tắt request cache (không tạo phiên cho khách, SRS-GEN-05). 401, 403, CSRF sai trả Problem Details mã `UNAUTHENTICATED`, `FORBIDDEN`, `CSRF_INVALID` qua `AuthenticationEntryPoint`, `AccessDeniedHandler`.
+
+`common.web.restapi.StatusController`: `GET /api/v1/status` (khách gọi được, `permitAll`), chạy `SELECT 1` bằng `JdbcClient`, trả `{ "status": "UP", "time": <Clock> }` theo `api/openapi.yaml`; lỗi database thì để `ProblemDetailsHandler` trả 500. Test: `com.fashionshop.api.StatusApiIT` (mọi `…ApiIT` ở gói `com.fashionshop.api`). Gói gốc `com.fashionshop` có `ShopApplication` và `package-info.java` (`@NullMarked`).
+
+Các khối hạ tầng của `common` (`id`, `time`, `web`, …) không chia ba tầng như context: mỗi khối là một gói phẳng, chỉ tách `restapi/` khi có controller. Tên class theo vai trò (`…Config`, `…Filter`, `…Job`, `…Controller`).
+
+| Gói | Ai dùng | Ghi chú |
+|---|---|---|
+| `common.domain` | Mọi tầng của mọi module | Chỉ JDK và `org.jspecify` (ARCH-19). Giữ thật nhỏ: chỉ đưa vào kiểu mà **nhiều module** cần |
+| `common.id`, `common.time`, `common.web`, `common.security`, `common.messaging`, `common.revalidation` | Spring tự nạp; `infrastructure` dùng khi cần (VD `SessionPrincipal` trong controller) | `application` không dùng (luật 2) |
+| `common.media`, `common.html` | `infrastructure.adapter` của catalog, content | Năng lực hạ tầng dùng chung, không phải module nghiệp vụ |
+
+Schema database `common` chứa bảng lịch sử Flyway, `event_publication` của Spring Modulith, `shedlock`, `media_upload`; migration ở `db/migration/common` (SRS-GEN-23). Tên schema trùng tên gói Java để khỏi phải nhớ hai tên.
+
+### 2.5. Hợp đồng của `common`
+
+Chữ ký tối thiểu, để mọi module dựa vào cùng một khuôn. Thêm phương thức được; đổi chữ ký phải sửa mục này.
+
+| Kiểu | Chữ ký |
+|---|---|
+| `AggregateRoot<ID>` | `abstract class`. `public abstract ID id()`. `protected final void registerEvent(DomainEvent e)`. `public final List<DomainEvent> pullDomainEvents()`: trả bản sao rồi xoá danh sách. `equals`/`hashCode` theo `id()` và lớp cụ thể, `final` |
+| `Entity<ID>` | `abstract class`, `public abstract ID id()`, `equals`/`hashCode` theo id. Cho entity bên trong aggregate |
+| `ValueObject` | Interface đánh dấu, không phương thức. Value object là `record` nên đã bằng nhau theo giá trị |
+| `DomainEvent` | Interface: `UUID eventId()`, `Instant occurredAt()`, `Actor actor()` |
+| `AuditableEvent` | `extends DomainEvent`: `String action()`, `String entityType()`, `String entityId()`, `String entityLabel()`, `Map<String, Object> changes()` (chỉ trường đổi, đã che trường nhạy cảm; 08-quan-tri SRS-ADM-13, 14). `audit` chỉ nghe interface này, nên không phụ thuộc module nào |
+| `CacheTagsChanged` | `extends DomainEvent`: `Set<String> cacheTags()` (SRS-GEN-30) |
+| `DomainEventPublisher` | Interface: `void publish(DomainEvent e)`, `void publishAll(Collection<? extends DomainEvent> events)` |
+| `UseCase<C extends Command, R>` | `R execute(C command)` |
+| `VoidUseCase<C extends Command>` | `void execute(C command)`, cho lệnh không trả kết quả (VD lệnh do listener gọi). Lệnh gọi từ REST trả `…View` |
+| `Command`, `Query` | Interface đánh dấu cho record đầu vào |
+| `IdGenerator` | Interface: `UUID next()`. `common.id.UuidV7IdGenerator` hiện thực UUIDv7 tự viết theo RFC 9562 (không thêm thư viện), là bean |
+| `ErrorCode` | Enum: `int httpStatus()`, `String title()`, đúng danh mục SRS-GEN mục 3.1. `type` của Problem Details = `https://fashionshop.local/errors/` + tên mã viết thường, `_` thành `-` (SRS-GEN mục 3) |
+| `DomainException` | `abstract class extends RuntimeException`: `protected DomainException(ErrorCode code, String detail)`, `ErrorCode code()`, `String detail()`, `DomainException withExtension(String name, Object value)`, `DomainException withFieldError(String field, ErrorCode code)` (cả hai trả `this`), `Map<String, Object> extensions()`, `List<FieldError> fieldErrors()`; `record FieldError(String field, ErrorCode code)` khớp `errors[]` (`field`, `code`) của SRS-GEN mục 3. Lỗi cần thêm dữ liệu theo dòng (VD `skuId`, `available` của `INSUFFICIENT_STOCK`) chốt ở lát ordering |
+| `Actor` | `record Actor(ActorType type, @Nullable UUID id)`; `ActorType` = `CUSTOMER`, `STAFF`, `SYSTEM`, `GATEWAY` |
+
+`common.security` (hạ tầng, chỉ `infrastructure` dùng):
+
+| Kiểu | Chữ ký |
+|---|---|
+| `SessionPrincipal` | `record SessionPrincipal(Actor actor, @Nullable UUID customerId, @Nullable String verifiedEmail, Set<String> recentOrderNumbers, @Nullable UUID staffId, Set<String> permissions)`. Dựng từ phiên (SRS-GEN-08) bằng `SessionPrincipalResolver` (`HandlerMethodArgumentResolver`), controller nhận làm tham số |
+| `SessionWriter` | Interface ghi phiên khách, đúng dữ liệu SRS-GEN-08: `signInCustomer(UUID customerId)` (đổi mã phiên, SRS-GEN-06), `rememberOrder(String orderNumber)` (giữ 10 mã gần nhất), `signOut()`. Controller của customer, ordering gọi sau khi use case thành công. Phần phiên quản trị (`staffId`, `roles`, `mfaPassed`, `authenticatedAt`) chốt chữ ký ở lát `staff` |
+| Khách vãng lai | `SessionPrincipal(Actor(CUSTOMER, null), null, null, Set.of(), null, Set.of())` khi chưa có phiên hoặc phiên chưa đăng nhập; `recentOrderNumbers` vẫn đọc từ phiên nếu có |
+| `CustomerPrincipalLoader` | `Optional<CustomerPrincipal> load(UUID customerId)`, `record CustomerPrincipal(UUID id, @Nullable String verifiedEmail)`. Do `customer.account.infrastructure.adapter` hiện thực (07-customer SRS-ACC-15). Resolver lấy qua `ObjectProvider`: chưa có bean (walking skeleton, trước lát customer) thì coi như khách vãng lai |
 
 ---
 
 ## 3. Quy tắc phụ thuộc và khai báo Modulith
 
-### 3.1. Ai được import ai
+### 3.1. Ai được dùng ai
 
-SAD 6.4 có 4 quy tắc. Viết code cần thêm 3 quy tắc làm rõ (đánh dấu **mới**):
+Bảy luật lấy từ test kiến trúc `ems` và `common` của A1A, áp cho mọi module. Luật 3 – 5 áp cho **mọi context khác**, dù cùng module hay khác module.
 
-| # | Gói | Được dùng | Ghi chú |
+| # | Luật | Chi tiết | Kiểm bằng |
 |---|---|---|---|
-| 1 | `domain` | `shared`, JDK, `org.jspecify.annotations` | **Mới:** JSpecify chỉ là annotation, Spring Framework 7 đã kéo theo, không thêm thư viện ([mục 11](#11-java-chung)) |
-| 2 | `application` | `domain`, port của chính nó, `api.events` của chính nó, Spring (giao dịch, sự kiện, bảo mật) | **Mới:** được dùng `api.events` để dựng sự kiện phát ra (SRS-GEN-16). Không dùng Spring Data, JDBC, web |
-| 3 | `adapter` | `application`, `domain`, `api` của chính nó, `api` của module khác (chỉ trong `adapter.out.module` và `adapter.in.event`) | `application` không bao giờ import `adapter` |
-| 4 | Module khác | Chỉ `api` và `api.events` (named interface), `shared` | |
-| 5 | `api` | JDK, `shared`, chính nó | **Mới:** `api` không lộ kiểu domain, nếu không module khác bị buộc vào domain của mình |
+| 1 | `domain` không phụ thuộc tầng ngoài | Không dùng `application`, `infrastructure` | ARCH-02 |
+| 2 | `application` không phụ thuộc `infrastructure` | Chỉ dùng: JDK, `org.jspecify..`, `org.slf4j..` (log), `common.domain..`, `domain` và `application` của chính context, và Spring ở mức bean, giao dịch, phân quyền (`org.springframework.stereotype..`, `org.springframework.transaction..`, `org.springframework.security.access.prepost..`). Không dùng phần còn lại của `common`, Spring Data, JDBC, cache | ARCH-03 |
+| 3 | Domain chỉ là của mình | `domain` không dùng gói nào của context khác | ARCH-17 |
+| 4 | Gọi context khác qua `application` của nó | Chỉ `infrastructure` được dùng context khác, và chỉ dùng `application.port.driving`, `application.dto` của context đó. `application` của bên gọi đi qua port `driven` của chính mình ([SRS-CODE-37](#6-application)) | ARCH-18, ARCH-01 |
+| 5 | Context khác chỉ được nghe sự kiện | Ngoài luật 4, `infrastructure` chỉ được dùng thêm `domain.event` của context khác. Không dùng `domain.model`, `domain.valueobject`, `domain.exception`, `infrastructure` của nó | ARCH-18 |
+| 6 | Domain không dùng framework | `domain` chỉ dùng JDK, `org.jspecify..`, `common.domain..` và `domain` của chính context. `package-info` được mang `@NamedInterface` của Spring Modulith (ARCH-02 không tính `package-info`) | ARCH-02 |
+| 7 | `common` là nền | `common` không dùng module nghiệp vụ. `common.domain` là Java thuần. Các khối con của `common` không phụ thuộc vòng | ARCH-04, ARCH-19 |
+
+Bổ sung:
+
+- **Kiểu trong chữ ký use case.** `application.dto` và chữ ký `application.port.driving` chỉ dùng JDK, `org.jspecify`, `common.domain` và dto **của chính context**, **không** dùng kiểu domain (ARCH-12). Dto không dùng dto của context khác: muốn chuyển dữ liệu của context khác thì adapter đổi sang dto của mình. Nếu không, bên gọi bị buộc vào domain của mình, trái luật 3. Service đổi dữ liệu thô sang value object.
+- **Sự kiện** chỉ chứa kiểu JDK và `common.domain` vì cùng lý do, và vì Modulith lưu sự kiện thành JSON để gửi lại.
+- **Id của context khác.** Context cần tham chiếu aggregate của context khác thì tự khai id của mình trong `domain.valueobject` (`ordering.order.domain.valueobject.CustomerId`, `SkuId`), không import id của context kia (luật 3). Adapter đổi qua `UUID`.
 
 ### 3.2. Khai báo Modulith (SRS-CODE-04 – 06)
 
-**SRS-CODE-04.** Mỗi module khai báo **tường minh** phụ thuộc trong `package-info.java` của gói gốc, khớp SAD 6.2. Phụ thuộc mới phải sửa SAD 6.2 trước.
+**SRS-CODE-04.** Mỗi module khai **tường minh** phụ thuộc trong `package-info.java` của gói gốc, đúng cột "allowedDependencies" của bảng ở SAD 6.2. Bảng tính cả phụ thuộc do **nghe sự kiện** (Modulith tính phụ thuộc theo kiểu). Phụ thuộc mới phải sửa SAD 6.2 trước.
 
 ```java
 @ApplicationModule(
-    displayName = "Ordering",
-    allowedDependencies = {
-        "shared",
-        "catalog :: api", "inventory :: api", "settings :: api", "location :: api"
-    })
+        displayName = "Ordering",
+        allowedDependencies = {"common", "catalog :: *", "inventory :: *", "settings :: *", "location :: *"})
 @NullMarked
 package com.fashionshop.ordering;
 
@@ -177,41 +326,86 @@ import org.jspecify.annotations.NullMarked;
 import org.springframework.modulith.ApplicationModule;
 ```
 
-Cú pháp theo tài liệu Spring Modulith 2.2: `"m :: ten"` cho một named interface, `"m :: *"` cho mọi named interface (**không** gồm gói gốc), `"m :: **"` cho gói gốc và mọi named interface.
+`"m :: *"` là mọi named interface **đã khai** của module `m`, không gồm gói gốc (tài liệu Spring Modulith 2.2, đã chạy thử). Không dùng `"m :: **"` (gồm cả gói gốc), vì gói gốc không có gì để dùng. Named interface của một module chỉ gồm các gói ở SRS-CODE-05, nên `"catalog :: *"` đúng bằng phần công khai của catalog. Modulith kiểm cấp **module** (phụ thuộc đã khai, không vòng). ArchUnit kiểm cấp **context** (luật 3 – 5).
 
-**SRS-CODE-05.** `api` và `api.events` mỗi gói một `package-info.java` có `@NamedInterface` (`"api"`, `"events"`). Tài liệu không nói named interface có tự gồm gói con hay không, nên khai báo cả hai cho chắc.
+**SRS-CODE-05.** Mỗi context đánh dấu đúng ba gói là named interface, tên dạng `<context>-<vai trò>`:
 
-**SRS-CODE-06.** `shared` là **một gói phẳng**, không gói con, nên mọi kiểu public trong đó là API và khai `"shared"` là đủ. `platform` lộ ra đúng các gói module nghiệp vụ cần, mỗi gói một named interface: `"platform :: media"` (SRS-GEN-25), `"platform :: html"` (SRS-GEN-26). Phần còn lại của `platform` (bảo mật, xử lý lỗi web, cấu hình) là nội bộ: module không gọi, Spring tự nạp.
+| Gói | Named interface |
+|---|---|
+| `application.port.driving` | `"<context>-driving"` |
+| `application.dto` | `"<context>-dto"` |
+| `domain.event` | `"<context>-event"` |
+
+```java
+@NamedInterface("category-driving")
+@NullMarked
+package com.fashionshop.catalog.category.application.port.driving;
+```
+
+Named interface chỉ gồm **đúng** gói được đánh dấu, không gồm gói con (đã chạy thử với Modulith 2.2: class ở gói con bị `verify()` báo `non-exposed type`). Vì vậy không tạo gói con dưới `port.driving`, `dto`, `domain.event` (ARCH-14). Tên named interface chỉ cần duy nhất trong một module: `customer :: account-driving` và `staff :: account-driving` không đụng nhau.
+
+**SRS-CODE-06.** `common` là module `OPEN` (`@ApplicationModule(type = Type.OPEN)`): mọi gói con đều dùng được. Module dùng `common` **vẫn phải** khai `"common"` trong `allowedDependencies`: `OPEN` chỉ mở gói con, không miễn khai phụ thuộc (đã chạy thử: bỏ `"common"` thì `verify()` báo lỗi). Ranh giới bên trong `common` do ArchUnit giữ (luật 7).
 
 ---
 
 ## 4. Đặt tên
 
-**SRS-CODE-07.** Hậu tố theo vai trò. Tên gốc là từ trong glossary BRD, tiếng Anh, không viết tắt.
+**SRS-CODE-07.** Hậu tố theo vai trò. Tên gốc là từ trong glossary BRD, tiếng Anh, không viết tắt (ARCH-15).
 
 | Vai trò | Gói | Mẫu | Ví dụ |
 |---|---|---|---|
-| Aggregate, entity | `domain` | Danh từ | `Order`, `StockItem`, `Payment` |
-| Value object | `domain`, `shared` | Danh từ | `OrderNumber`, `Money`, `Email` |
-| Domain service | `domain` | `…Policy`, `…Calculator` | `ShippingFeePolicy` |
-| Use case lệnh | `port.in` | `<Động từ><Danh từ>UseCase` | `CancelOrderUseCase` |
-| Lệnh | `port.in` | `<Động từ><Danh từ>Command` | `CancelOrderCommand` |
-| Use case truy vấn | `port.in` | `<Get/List/Search><Danh từ>Query` | `GetOrderQuery`, `ListOrdersQuery` |
-| Kết quả | `port.in` | `…View`, `…Summary` | `OrderView`, `OrderSummary` |
-| Kho aggregate | `port.out` | `<Aggregate>Repository` | `OrderRepository` |
-| Truy vấn đọc | `port.out` | `<Danh từ>ReadModel` | `OrderReadModel` |
-| Thứ cần từ ngoài | `port.out` | `<Thứ cần>Port` | `InventoryPort`, `PaymentGatewayPort` |
-| Hiện thực use case | `service` | `<Nhóm>Service` | `CustomerOrderService`, `AdminOrderService` |
-| Controller | `adapter.in.web` | `…Controller`, quản trị thêm tiền tố `Admin` | `OrderController`, `AdminOrderController` |
-| DTO web | `adapter.in.web` | `…Request`, `…Response` | `CancelOrderRequest`, `OrderResponse` |
-| Listener | `adapter.in.event` | `<Nguồn>EventListener` | `PaymentEventListener` |
-| Tác vụ | `adapter.in.scheduler` | `<Việc>Job` | `CancelOverdueOrdersJob` |
-| Hiện thực `api` | `adapter.in.module` | `<Module>ApiAdapter` | `OrderingApiAdapter` |
-| Bản ghi lưu trữ | `adapter.out.persistence` | `<Danh từ>Record` | `OrderRecord`, `OrderLineRecord` |
-| Spring Data repository | `adapter.out.persistence` | `<Danh từ>RecordRepository` | `OrderRecordRepository` |
-| Mapper | `adapter.out.persistence` | `<Danh từ>RecordMapper` | `OrderRecordMapper` |
-| Hiện thực `port.out` | `adapter.out.*` | `<Port bỏ hậu tố><Công nghệ>Adapter` hoặc `Jdbc<…>` | `OrderPersistenceAdapter`, `InventoryModuleAdapter`, `VnpayGatewayAdapter`, `JdbcOrderReadModel` |
-| Sự kiện | `api.events` | Danh từ + động từ quá khứ | `OrderCancelled` (SRS-GEN-15) |
+| Aggregate, entity | `domain.model` | Danh từ | `Order`, `Category`, `StockItem` |
+| Enum nghiệp vụ | `domain.model` | Danh từ | `OrderStatus`, `CancelReason` |
+| Domain service | `domain.model` | `…Policy`, `…Calculator` | `ShippingFeePolicy` |
+| Value object, id | `domain.valueobject` | Danh từ | `OrderNumber`, `OrderId`, `CategoryTree` |
+| Sự kiện | `domain.event` | Danh từ + động từ quá khứ | `OrderCancelled` (SRS-GEN-15) |
+| Exception | `domain.exception` | Nói rõ lỗi + `Exception` | `OrderNotFoundException`, `InvalidOrderNumberException` |
+| Use case lệnh | `port.driving` | `<Động từ><Danh từ>UseCase` | `CancelOrderUseCase` |
+| Use case truy vấn | `port.driving` | `<Danh từ>QueryUseCase` | `OrderQueryUseCase`, `CategoryQueryUseCase` |
+| Lệnh | `dto` | `<Động từ><Danh từ>Command` | `CancelOrderCommand` |
+| Đầu vào truy vấn nhiều tham số | `dto` | `<Danh từ>Query` | `OrderSearchQuery` |
+| Kết quả | `dto` | `…View` | `OrderView`, `CategoryNodeView` |
+| Kho aggregate | `port.driven` | `<Aggregate>RepositoryPort` | `OrderRepositoryPort` |
+| Truy vấn đọc | `port.driven` | `<Danh từ>ReadPort` | `OrderReadPort`, `CategoryReadPort` |
+| Thứ cần từ ngoài | `port.driven` | `<Thứ cần>Port` | `StockPort`, `PaymentGatewayPort` |
+| Service lệnh | `service` | `<Use case bỏ UseCase>Service` | `CancelOrderService` |
+| Service truy vấn | `service` | `<Danh từ>QueryService` | `OrderQueryService` |
+| Đổi dto ↔ domain dùng chung cho các service | `service` | `<Danh từ>Views`, class tĩnh package-private | `OrderViews`, `CategoryViews` |
+| Record phụ trong dto | `dto` | Danh từ nói rõ vai trò | `OrderRequester`, `StockLine` |
+| Controller | `restapi` | `…Controller`; quản trị thêm tiền tố `Admin` | `OrderController`, `AdminOrderController` |
+| DTO web vào | `restapi.uidto` | `…Request` | `CancelOrderRequest` |
+| DTO web ra | `restapi.uidto.response` | `…Response` | `OrderResponse` |
+| Bản ghi lưu trữ | `persistence.entity` | `<Danh từ>JdbcEntity` | `OrderJdbcEntity`, `OrderLineJdbcEntity` |
+| Spring Data repository | `persistence.repository` | `<Aggregate>JdbcRepository`, **tên đơn duy nhất toàn ứng dụng** (ARCH-23) | `OrderJdbcRepository` |
+| Mapper | `mapper` | `<Aggregate>Mapper` | `OrderMapper` |
+| Hiện thực `…RepositoryPort` | `adapter` | `<Aggregate>PersistenceAdapter` | `OrderPersistenceAdapter` |
+| Hiện thực `…ReadPort` | `adapter` | `<Danh từ>ReadJdbcAdapter` | `CategoryReadJdbcAdapter` |
+| Hiện thực port gọi context khác | `adapter` | `<Port bỏ Port>Adapter` | `StockAdapter` |
+| Hiện thực port hệ thống ngoài | `adapter` | `<Port bỏ Port><Hệ thống>Adapter` | `PaymentGatewayVnpayAdapter` |
+| Listener | `event` | `<Nguồn>EventListener` | `PaymentEventListener` |
+| Tác vụ | `scheduler` | `<Việc>Job` | `CancelOverdueOrdersJob` |
+| Cấu hình | `config` | `…Properties` | `VnpayProperties` |
+
+ARCH-15 kiểm hậu tố theo gói như sau; gói không có trong danh sách (model, valueobject, event, dto) không kiểm hậu tố. Không tính `package-info`, class lồng, class ẩn danh.
+
+| Gói | Hậu tố bắt buộc |
+|---|---|
+| `domain.exception` | `Exception` |
+| `application.port.driving` | `UseCase` |
+| `application.port.driven` | `Port` |
+| `application.service` | `Service` hoặc `Views` |
+| `infrastructure.restapi` | `Controller` |
+| `infrastructure.restapi.uidto` | `Request` |
+| `infrastructure.restapi.uidto.response` | `Response` |
+| `infrastructure.persistence.entity` | `JdbcEntity` |
+| `infrastructure.persistence.repository` | `JdbcRepository` |
+| `infrastructure.mapper` | `Mapper` |
+| `infrastructure.adapter` | `Adapter` |
+| `infrastructure.event` | `EventListener` |
+| `infrastructure.scheduler` | `Job` |
+| `infrastructure.config` | `Properties` |
+
+**Tên bean.** Theo bảng trên, nhiều module sẽ có class trùng tên đơn (`StockAdapter` ở `cart` và `ordering`, `PaymentEventListener` ở `payment` và `notification`). Spring mặc định đặt tên bean bằng tên đơn nên sẽ báo trùng. Ứng dụng đặt tên bean bằng **tên đầy đủ**: `@SpringBootApplication(nameGenerator = FullyQualifiedAnnotationBeanNameGenerator.class)` trên `ShopApplication`. Nhờ vậy giữ được quy tắc đặt tên đều tay, không phải thêm tiền tố. Không tra bean theo tên ở bất kỳ đâu (chỉ inject theo kiểu). Đã chạy thử với Boot 4.2: `nameGenerator` áp cho mọi bean do quét component, kể cả trong `@WebMvcTest`, `@ApplicationModuleTest`. **Không** áp cho repository Spring Data (auto-config đăng ký, vẫn mang tên đơn), nên tên interface `…JdbcRepository` phải duy nhất toàn ứng dụng (ARCH-23). Không dùng `@EnableJdbcRepositories(nameGenerator = …)` trên `ShopApplication`: nó làm `@WebMvcTest` đòi bean JDBC.
 
 **SRS-CODE-08.** Phương thức domain dùng động từ nghiệp vụ, không dùng setter: `order.confirm(…)`, `order.cancelByCustomer(…)`, không `order.setStatus(…)`. Tạo mới dùng factory tĩnh tên theo nghiệp vụ (`Order.place(…)`); nạp lại từ lưu trữ dùng `restore(…)` ([mục 5](#5-domain)).
 
@@ -241,23 +435,24 @@ Cú pháp theo tài liệu Spring Modulith 2.2: `"m :: ten"` cho một named int
 
 **SRS-CODE-10. Aggregate.**
 
-- Là `class` (không phải record), mọi trường `private`. Trạng thái chỉ đổi qua phương thức nghiệp vụ, mỗi phương thức tự kiểm luật và **ném lỗi trước khi đổi bất cứ trường nào**.
+- Là `class` kế thừa `common.domain.model.AggregateRoot<Id>`, mọi trường `private`. Trạng thái chỉ đổi qua phương thức nghiệp vụ. Mỗi phương thức tự kiểm luật và **ném lỗi trước khi đổi bất cứ trường nào**.
 - Hai cách tạo, không có constructor public:
   - `static Order place(…)`: tạo mới, kiểm mọi bất biến.
-  - `static Order restore(…)`: dựng lại từ lưu trữ, **chỉ** `adapter.out.persistence` được gọi (ARCH-10). Không kiểm lại luật vì dữ liệu đã hợp lệ khi lưu.
-- Getter trả kiểu bất biến (`List.copyOf`, record). Không trả collection bên trong.
-- Thời gian, người thao tác, id truyền **vào** phương thức (`Instant now`, `Actor actor`, `OrderId id`). Domain không gọi `Instant.now()`, `UUID.randomUUID()` (SRS-TST-03).
-- Chuyển trạng thái sinh `StatusChange` để adapter ghi lịch sử (RULE-ORD-03). Domain không biết `api.events`; service dựng sự kiện từ trạng thái mới ([mục 6](#6-application)).
+  - `static Order restore(…)`: dựng lại từ lưu trữ, **chỉ** `infrastructure.mapper` được gọi (ARCH-10). Không kiểm lại luật vì dữ liệu đã hợp lệ khi lưu.
+- Getter đặt tên như accessor của record (`status()`, không `getStatus()`), trả kiểu bất biến (`List.copyOf`, record). Không trả collection bên trong.
+- Thời gian, người thao tác, id truyền **vào** phương thức (`Instant now`, `Actor actor`, `OrderId id`). Phương thức nào cần sinh id mới (sự kiện, dòng lịch sử) thì nhận `IdGenerator ids`. Domain không gọi `Instant.now()`, `UUID.randomUUID()` (SRS-TST-03).
+- Phương thức nghiệp vụ ghi sự kiện bằng `registerEvent(…)`. Service lấy ra bằng `pullDomainEvents()` và phát ([mục 10](#10-sự-kiện)).
+- Entity bên trong aggregate kế thừa `common.domain.model.Entity<Id>`.
 
-**SRS-CODE-11. Value object.** Là `record`, kiểm hợp lệ trong compact constructor, có factory `parse(String)` cho dữ liệu chưa chuẩn hoá:
+**SRS-CODE-11. Value object.** Là `record implements ValueObject`, kiểm hợp lệ trong compact constructor. Ngoại lệ: value object cần chỉ mục nội bộ (VD `CategoryTree`) là `final class` bất biến `implements ValueObject`. Compact constructor gặp dữ liệu sai ném exception nghiệp vụ khi dữ liệu đến từ người dùng, hoặc `IllegalArgumentException` khi chỉ dữ liệu đã chuẩn hoá được dựng trực tiếp (VD `CategoryPath`, đi qua `parse`). Dữ liệu chưa chuẩn hoá dùng factory `parse(String)`:
 
 ```java
-public record OrderNumber(String value) {
+public record OrderNumber(String value) implements ValueObject {
     private static final Pattern FORMAT = Pattern.compile("^SH\\d{6}[2-9A-HJ-NP-Z]{5}$");
 
     public OrderNumber {
         if (!FORMAT.matcher(value).matches()) {
-            throw new DomainException(ErrorCode.VALIDATION_FAILED, "Mã đơn không hợp lệ");
+            throw new InvalidOrderNumberException(value);
         }
     }
 
@@ -267,85 +462,128 @@ public record OrderNumber(String value) {
 }
 ```
 
-**SRS-CODE-12. Id.** Mỗi aggregate có record id riêng bọc `UUID` (`OrderId`, `PaymentId`) để không truyền nhầm id loại này sang chỗ cần id loại khác. Id do `application` sinh bằng `shared.IdGenerator` (UUIDv7, SRS-GEN §8) rồi truyền vào `place(…)`.
+**SRS-CODE-12. Id.** Mỗi aggregate có record id riêng bọc `UUID` (`OrderId`, `PaymentId`) trong `domain.valueobject`, để không truyền nhầm id loại này sang chỗ cần id loại khác. Id do service sinh bằng `IdGenerator` (UUIDv7, SRS-GEN mục 8) rồi truyền vào `place(…)`. Tham chiếu tới aggregate của context khác dùng id do context mình tự khai (mục 3.1, "Id của context khác").
 
-**SRS-CODE-13. Domain service** là class không trạng thái, nhận **giá trị** chứ không nhận port: `new ShippingFeePolicy(standardFee, freeThreshold).feeFor(subtotal)`. Service đọc cấu hình qua `SettingsPort` rồi truyền vào.
+**SRS-CODE-13. Domain service** đặt trong `domain.model`, là class không trạng thái, nhận **giá trị** chứ không nhận port: `new ShippingFeePolicy(standardFee, freeThreshold).feeFor(subtotal)`. Service đọc cấu hình qua port rồi truyền vào.
+
+**SRS-CODE-38. Exception nghiệp vụ.** Mỗi lỗi nghiệp vụ một class trong `domain.exception`, kế thừa `DomainException` và cố định mã lỗi trong constructor:
+
+```java
+public class OrderNotFoundException extends DomainException {
+    public OrderNotFoundException(OrderNumber number) {
+        super(ErrorCode.NOT_FOUND, "Không tìm thấy đơn hàng " + number.value());
+    }
+}
+```
+
+Tên class nói lỗi gì; mã lỗi nói client nhận gì. Hai class khác nhau có thể cùng mã (`OrderNotFoundException`, `CategoryNotFoundException` đều là `NOT_FOUND`).
 
 ---
 
 ## 6. Application
 
-**SRS-CODE-14. Use case.** Mỗi use case một interface trong `port.in`, một phương thức, nhận một `…Command` (hoặc tham số đơn giản với truy vấn), trả `…View` hoặc `void`. Interface là thứ adapter vào phụ thuộc, nên test controller thay được hiện thực.
+**SRS-CODE-14. Use case.**
+
+- **Lệnh:** mỗi lệnh một interface kế thừa `common.domain.usecase.UseCase<Command, View>` (hoặc `VoidUseCase<Command>` khi không có kết quả, mục 2.5), có đúng một phương thức `execute`. Lệnh là `record implements Command`.
+- **Truy vấn:** các truy vấn của một danh từ gom vào một `…QueryUseCase`, mỗi truy vấn một phương thức. Quá ba tham số thì gom thành `record …Query implements Query`.
+- Interface là thứ phía vào phụ thuộc, nên test controller thay được hiện thực.
 
 ```java
-public interface CancelOrderUseCase {
-    OrderView cancel(CancelOrderCommand command);
-}
+public interface CancelOrderUseCase extends UseCase<CancelOrderCommand, OrderView> {}
 
-public record CancelOrderCommand(OrderNumber orderNumber, CancelReason reason,
-                                 @Nullable String note, Viewer viewer) {}
+public record CancelOrderCommand(String orderNumber, String reason, @Nullable String note, OrderRequester requester)
+        implements Command {}
+
+public interface CategoryQueryUseCase {
+    List<CategoryNodeView> tree();
+    CategoryResolutionView resolve(String path);
+}
 ```
 
-Lệnh chứa **kiểu domain đã kiểm** (`OrderNumber`, không phải `String`). Adapter vào chịu trách nhiệm đổi từ dữ liệu thô.
+Lệnh chứa **dữ liệu thô** (`String`, không phải `OrderNumber`): chữ ký use case không lộ kiểu domain (ARCH-12). Service đổi sang value object (`OrderNumber.parse(…)`); sai định dạng thì value object ném exception nghiệp vụ. Khi "không hợp lệ" là một kết quả bình thường chứ không phải lỗi (VD path danh mục rác → 404, 02-catalog SRS-CAT-07), factory trả `Optional` thay vì ném.
 
 **SRS-CODE-15. Service.**
 
-- Một service hiện thực nhiều use case nếu cùng aggregate và cùng nhóm người dùng (khách / quản trị). Quá khoảng 300 dòng thì tách.
+- Mỗi use case lệnh một service (`CancelOrderService implements CancelOrderUseCase`). Mỗi `…QueryUseCase` một `…QueryService`. Một service quá khoảng 300 dòng là dấu hiệu use case đang ôm việc của domain.
 - `@Transactional` **chỉ** đặt ở phương thức public của service (ARCH-08). Một use case là một giao dịch. Truy vấn đặt `@Transactional(readOnly = true)`.
-- Service quản trị: mọi phương thức public có `@PreAuthorize` (ARCH-05, SRS-ADM-02).
-- Khuôn một use case lệnh: **nạp** (có khoá nếu chuyển trạng thái, SRS-ORD-01) → **gọi phương thức domain** → **gọi port ra** (giữ, nhả hàng) → **lưu** → **phát sự kiện** → **trả kết quả**. Logic nằm trong domain; service chỉ điều phối.
+- Service quản trị: mọi phương thức public có `@PreAuthorize` (ARCH-05, SRS-ADM-02). "Service quản trị" là service hiện thực một use case mà controller `Admin…Controller` dùng; ARCH-05 tìm chúng bằng cách đi từ phụ thuộc của `Admin…Controller` tới interface use case rồi tới class hiện thực trong `application.service`.
+- Khuôn một use case lệnh: **đổi dữ liệu thô sang value object** → **nạp** (có khoá nếu chuyển trạng thái, SRS-ORD-01) → **gọi phương thức domain** → **gọi port ra** → **lưu** → **phát sự kiện** (`publishAll(aggregate.pullDomainEvents())`) → **trả `…View`**. Logic nằm trong domain; service chỉ điều phối.
 - Không bắt lỗi để nuốt. Bắt `DomainException` chỉ khi cần đổi sang lỗi khác có nghĩa hơn.
 
-**SRS-CODE-16. Port ra** dùng kiểu domain trong chữ ký (`Optional<Order> findByNumberForUpdate(OrderNumber)`), không dùng kiểu lưu trữ hay kiểu `api` của module khác. Adapter ra lo việc đổi kiểu.
+**SRS-CODE-16. Port `driven`** dùng kiểu domain trong chữ ký với kho aggregate (`Optional<Order> findByNumberForUpdate(OrderNumber)`), dùng `…View` hoặc value object với truy vấn đọc. Không dùng kiểu Spring (`Page`, `Pageable`), kiểu lưu trữ, hay kiểu của context khác. Adapter lo đổi kiểu.
 
-**SRS-CODE-17. Truy vấn đọc** (danh sách, lọc, tìm kiếm, màn quản trị) không nạp aggregate: đi qua `…ReadModel` ở `port.out`, adapter viết SQL bằng `JdbcClient` trả thẳng `…View`. Aggregate dùng cho thao tác **đổi** dữ liệu.
+**SRS-CODE-17. Truy vấn đọc** (danh sách, lọc, tìm kiếm, màn quản trị) không nạp aggregate: đi qua `…ReadPort`, adapter viết SQL bằng `JdbcClient` trả thẳng `…View`. Aggregate dùng cho thao tác **đổi** dữ liệu.
 
-Ngoại lệ: khi kết quả đọc phải áp **luật nghiệp vụ** (ví dụ cây danh mục: danh mục ẩn kéo theo cả nhánh con, SRS-CAT-07), `…ReadModel` trả dữ liệu phẳng bằng kiểu domain đơn giản (record, không phải aggregate), domain áp luật, service đổi sang `…View`. Luật không viết trong SQL vì `adapter.out.persistence` không chứa luật nghiệp vụ (mục 2.2). Ví dụ: `CategoryReadModel.findAllOutlines()` → `CategoryTree.from(…)` → `CategoryNodeView`.
+Ngoại lệ: khi kết quả đọc phải áp **luật nghiệp vụ** (ví dụ cây danh mục: danh mục ẩn kéo theo cả nhánh con, SRS-CAT-07), `…ReadPort` trả dữ liệu phẳng bằng value object (không phải aggregate), domain áp luật, service đổi sang `…View`. Luật không viết trong SQL vì adapter không chứa luật nghiệp vụ (mục 2.3). Ví dụ: `CategoryReadPort.findAllOutlines()` → `CategoryTree.from(…)` → `CategoryNodeView`.
 
-**SRS-CODE-18. Gọi đồng bộ module khác** chạy trong giao dịch của người gọi (propagation mặc định `REQUIRED`). Không dùng `REQUIRES_NEW` qua ranh giới module: giữ hàng phải rollback cùng đơn (SAD 7.1).
+**SRS-CODE-18. Gọi đồng bộ context khác** chạy trong giao dịch của bên gọi (propagation mặc định `REQUIRED`). Không dùng `REQUIRES_NEW` qua ranh giới module: giữ hàng phải rollback cùng đơn (SAD 7.1).
+
+Hai ngoại lệ có tên, không thêm cái nào khác nếu chưa sửa mục này:
+
+- Bốn use case đổi tồn kho của `inventory.stock` (`ReserveStockUseCase`, `ReleaseStockUseCase`, `ShipStockUseCase`, `ReceiveReturnUseCase`) đặt `@Transactional(propagation = MANDATORY)`: chỉ chạy trong giao dịch của bên gọi, gọi lẻ là lỗi (03-inventory).
+- **Savepoint** (sinh lại mã đơn khi trùng, quay lại khi giữ hàng thiếu, 05-ordering): service dùng `TransactionTemplate` với `PROPAGATION_NESTED` (gói `org.springframework.transaction`, luật 2 cho phép). Không đặt savepoint trong adapter, vì quyết định thử lại là điều phối của service. Đã chạy thử: Boot 4.2 dùng `JdbcTransactionManager`, `nestedTransactionAllowed` mặc định `true`. Khối NESTED phải nằm trong giao dịch `@Transactional` của service (không có giao dịch ngoài thì NESTED chạy như `REQUIRED`). Trên PostgreSQL, câu lệnh lỗi mà không có savepoint làm hỏng cả giao dịch (`current transaction is aborted`), nên mọi lần thử có thể lỗi phải nằm trong khối NESTED.
+
+**SRS-CODE-37. Gọi context khác.** Service không import context khác. Bên gọi:
+
+1. khai port trong `application.port.driven` của mình, mô tả đúng thứ mình cần, bằng kiểu của mình (`StockPort.release(OrderId, OrderNumber, List<OrderLine>, Actor)`);
+2. hiện thực port bằng adapter trong `infrastructure.adapter` (`StockAdapter`). Adapter gọi use case `driving` của bên kia và đổi kiểu qua lại.
+
+Cùng module hay khác module đều làm như vậy. Nhờ vậy service test được bằng port giả, và đổi bên kia chỉ phải sửa một adapter.
 
 ---
 
-## 7. Adapter vào: web, sự kiện, tác vụ hẹn giờ
+## 7. Infrastructure phía vào: REST, sự kiện, tác vụ hẹn giờ
 
-**SRS-CODE-19. Controller.**
+**SRS-CODE-19. Controller** (`infrastructure.restapi`).
 
-- Chỉ làm 3 việc: kiểm định dạng (Bean Validation trên DTO), đổi DTO sang lệnh, đổi kết quả sang DTO. Không `if` nghiệp vụ, không gọi `port.out`.
-- Đường dẫn, mã HTTP, tên trường theo bảng API trong SRS module và `api/openapi.yaml` (SRS-GEN §2, ADR-011).
-- DTO là `record` đặt trong gói `adapter.in.web`, có `static from(…View)` cho response. Không trả `…View` hay kiểu domain ra JSON trực tiếp: đổi tên trường domain không được làm vỡ API.
-- Không try/catch để dựng lỗi. Lỗi đi theo [mục 9](#9-lỗi).
+- Chỉ làm 3 việc: kiểm định dạng (Bean Validation trên `…Request`), dựng `…Command` từ request, đổi `…View` sang `…Response`. Không `if` nghiệp vụ, không gọi port `driven` (ARCH-13).
+- Đường dẫn, mã HTTP, tên trường theo bảng API trong SRS module và `api/openapi.yaml` (SRS-GEN mục 2, ADR-011).
+- `…Request` đặt trong `uidto`, `…Response` đặt trong `uidto.response`. Cả hai là `record`; response có `static from(…View)`. Không trả `…View` ra JSON trực tiếp: đổi tên trường bên trong không được làm vỡ API.
+- Response trả **trần**, không bọc (khác A1A, mục 1.2). Lỗi đi theo [mục 9](#9-lỗi), không try/catch để dựng lỗi.
+- Bỏ trường null (SRS-GEN mục 2) bằng cấu hình chung `spring.jackson.default-property-inclusion: non_null` trong `application.yml`. Không dùng `non_empty`: mảng rỗng như `children: []` phải giữ (OpenAPI bắt buộc). Không đặt `@JsonInclude` trên từng record.
 - Header `Idempotency-Key`, `If-Match` đọc ở controller, truyền vào lệnh.
 
 **SRS-CODE-20. Kiểm dữ liệu vào ở hai lớp, không trùng nhau:**
 
 | Lớp | Kiểm gì | Lỗi |
 |---|---|---|
-| DTO web (Bean Validation) | Có hay thiếu, độ dài, khoảng giá trị, định dạng (SRS-GEN §8) | 400 `VALIDATION_FAILED`, `errors[].field` theo đường dẫn JSON |
-| Value object, aggregate | Bất biến nghiệp vụ, luật phụ thuộc trạng thái (`OTHER` bắt buộc ghi chú, đơn ở trạng thái cho phép huỷ) | Mã lỗi nghiệp vụ trong catalogue |
+| `…Request` (Bean Validation) | Có hay thiếu, độ dài, khoảng giá trị, định dạng (SRS-GEN mục 8) | 400 `VALIDATION_FAILED`, `errors[].field` theo đường dẫn JSON |
+| Value object, aggregate | Bất biến nghiệp vụ, luật phụ thuộc trạng thái (`OTHER` bắt buộc ghi chú, đơn ở trạng thái cho phép huỷ) | Exception trong `domain.exception`, mã lỗi trong catalogue |
 
-Value object vẫn kiểm lại định dạng của chính nó như lưới an toàn. Nếu lỗi bật ra ở đây thì là thiếu kiểm ở DTO, cần thêm.
+Value object vẫn kiểm lại định dạng của chính nó như lưới an toàn. Lỗi bật ra ở đây nghĩa là thiếu kiểm ở request, cần thêm.
 
-**SRS-CODE-21. Listener sự kiện** (`adapter.in.event`): `@ApplicationModuleListener` (bất đồng bộ, sau commit, giao dịch riêng, SRS-GEN-16), mỗi phương thức gọi đúng một use case. Idempotent theo SRS-GEN-17: thao tác không áp dụng được thì ghi log rồi return, **không** ném lỗi. Ném lỗi thì sự kiện bị đánh dấu thất bại và tác vụ gửi lại chạy lại nó nhiều lần, tới khi chạm `abandon-after-attempts` thì bỏ hẳn (SRS-GEN-18, ADR-005): vừa tốn tài nguyên, vừa có thể bỏ mất một sự kiện lẽ ra phải xử lý. Chỉ ném lỗi khi lỗi tạm thời và gửi lại có ích (VD mất kết nối cơ sở dữ liệu).
+**SRS-CODE-21. Listener sự kiện** (`infrastructure.event`), mỗi phương thức gọi đúng một use case `driving` **của chính context**. Riêng listener chuyển tiếp (mục 10.2) gọi thẳng use case `driving` của context nhận, không qua port `driven`, vì không có service ở giữa để thay port giả. Hai loại:
 
-**SRS-CODE-22. Tác vụ hẹn giờ** (`adapter.in.scheduler`): `@Scheduled` + khoá theo SRS-GEN-19, gọi use case. Lịch đặt trong `application.yml` (`fixedDelayString = "${shop.jobs.cancel-overdue.delay:20s}"`), không ghi cứng.
+| Loại | Annotation | Khi nào |
+|---|---|---|
+| Khác module, hoặc không cần cùng giao dịch | `@ApplicationModuleListener`: bất đồng bộ, sau commit, giao dịch riêng, được ghi vào `event_publication` và gửi lại bởi JOB-04 (SRS-GEN-16, 18) | Mặc định |
+| Cùng module, SRS bắt buộc cập nhật **trong cùng giao dịch** | `@EventListener`: chạy ngay khi service phát, trong giao dịch của service; lỗi thì rollback cả thao tác gốc | Bảng đọc `listing` theo thay đổi của `product`, `category` (SRS-CAT-10) |
+
+Listener `@EventListener` không được ghi vào `event_publication` và không có gửi lại (Modulith chỉ ghi cho listener giao dịch, đã chạy thử), nên chỉ dùng trong cùng module, nơi lỗi của listener nên làm hỏng cả thao tác gốc.
+
+Với `@ApplicationModuleListener`: idempotent theo SRS-GEN-17: thao tác không áp dụng được thì ghi log rồi return, **không** ném lỗi. Ném lỗi thì sự kiện bị đánh dấu thất bại và tác vụ gửi lại chạy lại nó nhiều lần, tới khi chạm `abandon-after-attempts` thì bỏ hẳn (SRS-GEN-18, ADR-005). Chỉ ném lỗi khi lỗi tạm thời và gửi lại có ích (VD mất kết nối cơ sở dữ liệu).
+
+**SRS-CODE-22. Tác vụ hẹn giờ** (`infrastructure.scheduler`): `@Scheduled` + khoá theo SRS-GEN-19, gọi use case. Lịch đặt trong `application.yml` (`fixedDelayString = "${shop.ordering.jobs.cancel-overdue.delay:20s}"`), không ghi cứng.
 
 ---
 
-## 8. Adapter ra: lưu trữ, gọi module khác
+## 8. Infrastructure phía ra: lưu trữ, gọi context khác
 
-**SRS-CODE-23. Bản ghi lưu trữ** là `record` Spring Data JDBC (ADR-014), trùng 1-1 với bảng, kiểu cột thô (`UUID`, `long`, `String`, `Instant`):
+**SRS-CODE-23. Bản ghi lưu trữ** (`persistence.entity`) là `record` Spring Data JDBC (ADR-014), khớp 1-1 với bảng, kiểu cột thô (`UUID`, `long`, `String`, `Instant`):
 
 ```java
 @Table(schema = "ordering", name = "orders")
-record OrderRecord(@Id UUID id, String orderNumber, String status, long total, /* … */ Instant updatedAt) {}
+public record OrderJdbcEntity(@Id UUID id, String orderNumber, String status, long total, /* … */ Instant updatedAt) {}
 ```
 
-Thuộc tính `schema` của `@Table` kiểm lại khi dựng khung (trang tài liệu mapping của Spring Data JDBC không nhắc tới). Không có thì dùng `NamingStrategy` gắn schema theo gói.
+Repository (`persistence.repository`) là interface `CrudRepository<OrderJdbcEntity, UUID>`, chỉ adapter dùng. `@Table(schema = …)` có sẵn trong spring-data-relational 4.2 (đã chạy thử, sinh `"ordering"."orders"`; tên chữ thường nên khớp PostgreSQL).
 
-**SRS-CODE-24. Thêm hay sửa.** Id do ứng dụng sinh, nên Spring Data JDBC thấy id khác null và **coi như bản ghi đã có** (tài liệu Spring Data, mục "Entity State Detection"). Vì vậy:
+**SRS-CODE-24. Thêm hay sửa.** Id do ứng dụng sinh, nên `save` phải đoán bản ghi mới hay cũ (theo id, hoặc theo `@Version` null nếu có; tài liệu Spring Data, mục "Entity State Detection"). Để không phụ thuộc cách đoán:
 
-- Port ra tách hai phương thức `add(…)` và `update(…)`. Adapter gọi `JdbcAggregateTemplate.insert(…)` và `update(…)`, không gọi `save(…)`.
-- Bảng có cột `version` (SRS-GEN-12): `update` của Spring Data kiểm version, không khớp thì ném `OptimisticLockingFailureException`, handler đổi thành 412 `PRECONDITION_FAILED`.
+- `…RepositoryPort` tách hai phương thức `add(…)` và `update(…)`. Adapter gọi `JdbcAggregateTemplate.insert(…)` và `update(…)`, không gọi `save(…)`.
+- **Chỉ aggregate có cột `version`** (đối tượng quản trị sửa được, SRS-GEN-12): aggregate giữ `int version`, `restore` nhận nó, mapper chép sang trường `@Version Integer version` của bản ghi (cột `integer`). Service so `If-Match` với `aggregate.version()` trước khi đổi, khác thì ném lỗi 412 `PRECONDITION_FAILED`. `update` của Spring Data cũng kiểm version, không khớp (sửa đồng thời) thì ném `OptimisticLockingFailureException`, handler đổi thành 412.
+- `insert`, `update` trả **bản ghi mới mang version mới** (`insert` → 0, mỗi `update` +1). Với các aggregate này, `add`, `update` của port trả `int` version mới để `…View` có đúng `ETag` và lần sửa sau không bị 412 oan.
+- Aggregate **không** có cột `version` (`Order`, `StockItem`, `Payment`: đồng thời giữ bằng khoá dòng và điều kiện trạng thái, SRS-GEN-13): `add`, `update` trả `void`.
 
 **SRS-CODE-25. Bảng con.** Khi sửa aggregate, Spring Data JDBC **xoá rồi chèn lại toàn bộ** bảng con trong `@MappedCollection` (tài liệu Spring Data, mục "Persisting Entities"). Do đó:
 
@@ -357,9 +595,9 @@ Thuộc tính `schema` của `@Table` kiểm lại khi dựng khung (trang tài 
 
 **SRS-CODE-26. SQL viết tay** bằng `JdbcClient`, tham số có tên (`:orderNumber`), không nối chuỗi. Dùng cho: khoá dòng (`SELECT … FOR UPDATE`, `SKIP LOCKED`), cập nhật có điều kiện (ADR-004, SRS-GEN-13), idempotency (SRS-GEN-11), truy vấn đọc. SQL dài đặt trong text block cạnh phương thức dùng nó.
 
-**SRS-CODE-27. Mapper** viết tay, `final class` package-private, phương thức tĩnh `toDomain(…)` (gọi `Order.restore`) và `toRecord(…)`. Mỗi mapper có test khứ hồi: `toDomain(toRecord(x))` bằng `x`.
+**SRS-CODE-27. Mapper** (`infrastructure.mapper`) viết tay, `public final class`, phương thức tĩnh `toDomain(…)` (gọi `Order.restore`) và `toEntity(…)`. Aggregate có bảng con không nằm trong bản ghi gốc (SRS-CODE-25) thì `toDomain` nhận thêm phần đó: `toDomain(OrderJdbcEntity, List<OrderLineJdbcEntity>)`. Mỗi mapper có test khứ hồi: dựng lại từ đúng những gì `toEntity` và adapter ghi ra thì bằng aggregate ban đầu.
 
-**SRS-CODE-28. Adapter gọi module khác** (`adapter.out.module`) chỉ đổi kiểu và gọi `api`. Lỗi của module kia (VD `INSUFFICIENT_STOCK` từ `inventory`) để nguyên cho chạy lên, không bọc.
+**SRS-CODE-28. Adapter gọi context khác** (SRS-CODE-37) chỉ đổi kiểu và gọi use case `driving` của bên kia. Exception của bên kia (VD `SkuNotFoundException` từ catalog) để nguyên cho chạy lên, không bọc: nó đã mang mã lỗi đúng. Kết quả nghiệp vụ mà bên kia trả về dạng giá trị (VD `ReservationResult.Insufficient` của `ReserveStockUseCase`, 03-inventory SRS-INV-01) thì adapter đổi sang kiểu của port; service bên gọi quyết định, ví dụ ordering ném `InsufficientStockException` của chính nó (mã `INSUFFICIENT_STOCK`, kèm `errors[]`).
 
 ---
 
@@ -367,10 +605,10 @@ Thuộc tính `schema` của `@Table` kiểm lại khi dựng khung (trang tài 
 
 **SRS-CODE-29.**
 
-- `shared.ErrorCode`: enum chứa **đúng** danh mục mã lỗi SRS-GEN §3.1, mỗi mã kèm số HTTP. Danh mục là một bảng mã ↔ HTTP, nên giữ chung một chỗ để không lệch. Thêm mã mới phải thêm vào SRS-GEN §3.1 trước.
-- `shared.DomainException(ErrorCode code, String detail)`: lỗi nghiệp vụ duy nhất. Cần dữ liệu thêm (SKU thiếu hàng, báo giá mới khi `PRICE_CHANGED`) thì dùng `withExtension("…", value)` hoặc `withFieldError(…)`.
-- `platform.web.ProblemDetailsHandler` (`@RestControllerAdvice`) đổi sang RFC 9457 theo SRS-GEN §3: `DomainException`, lỗi Bean Validation, JSON đọc không được (→ `VALIDATION_FAILED`), `OptimisticLockingFailureException` (→ 412), lỗi bảo mật, mọi lỗi khác (→ 500 `INTERNAL_ERROR`, log `ERROR` kèm `requestId`).
-- Không tạo lớp exception riêng cho từng lỗi (`OrderNotFoundException`…). Mã lỗi đã phân biệt.
+- `common.domain.error.ErrorCode`: enum chứa **đúng** danh mục mã lỗi SRS-GEN mục 3.1, mỗi mã kèm số HTTP. Danh mục là một bảng mã ↔ HTTP, nên giữ chung một chỗ để không lệch. Thêm mã mới phải thêm vào SRS-GEN mục 3.1 trước.
+- `common.domain.error.DomainException(ErrorCode code, String detail)`: lớp **trừu tượng**, gốc của mọi lỗi nghiệp vụ. Cần dữ liệu thêm (SKU thiếu hàng, báo giá mới khi `PRICE_CHANGED`) thì dùng `withExtension("…", value)` hoặc `withFieldError(…)`.
+- Mỗi lỗi nghiệp vụ một class con trong `domain.exception` của context (SRS-CODE-38).
+- `common.web.ProblemDetailsHandler` (`@RestControllerAdvice`) là handler **duy nhất** của ứng dụng, đổi sang RFC 9457 theo SRS-GEN mục 3: `DomainException` (theo mã lỗi nó mang), lỗi Bean Validation, JSON đọc không được (→ `VALIDATION_FAILED`), `OptimisticLockingFailureException` (→ 412), lỗi bảo mật, mọi lỗi khác (→ 500 `INTERNAL_ERROR`, log `ERROR` kèm `requestId`). Handler kế thừa `ResponseEntityExceptionHandler`; lỗi Spring MVC ánh xạ theo HTTP status: 400 (kể cả `MissingServletRequestParameterException`, `MethodArgumentTypeMismatchException`, có `errors[].field` là tên tham số) → `VALIDATION_FAILED`, 404 (route lạ) → `NOT_FOUND`, 405 → `METHOD_NOT_ALLOWED` (giữ header `Allow`), 406 → `NOT_ACCEPTABLE`, 413 → `PAYLOAD_TOO_LARGE`, 415 → `UNSUPPORTED_MEDIA_TYPE`. Mọi response lỗi có `code`, `requestId` (schema `Problem` của OpenAPI). Không có handler riêng cho từng module như A1A, vì mã lỗi đã nằm trong exception.
 
 ---
 
@@ -380,48 +618,43 @@ Thuộc tính `schema` của `@Table` kiểm lại khi dựng khung (trang tài 
 
 **SRS-CODE-30.** Theo SRS-GEN-15 – 18. Ngoài ra:
 
-- Record sự kiện có factory tĩnh nếu dựng phức tạp; service dựng sự kiện **sau** khi domain đổi trạng thái, trước khi return.
-- Chỉ chứa kiểu JDK và `shared` (sự kiện được Modulith lưu thành JSON để gửi lại).
+- Sự kiện là `record` trong `domain.event`, `implements common.domain.event.DomainEvent` (`eventId`, `occurredAt`, `actor`; mục 2.5, SRS-GEN-15).
+- Chỉ chứa kiểu JDK và `common.domain` (mục 3.1).
+- Aggregate dựng sự kiện trong phương thức nghiệp vụ và `registerEvent(…)`, dùng `ids.next()` và `now` được truyền vào (SRS-CODE-10).
+- Service phát sau khi lưu, trong giao dịch: `eventPublisher.publishAll(order.pullDomainEvents())`. `DomainEventPublisher` là interface ở `common.domain.event`; `common.messaging.SpringDomainEventPublisher` hiện thực bằng `ApplicationEventPublisher`. Modulith ghi vào `event_publication` cùng giao dịch **một dòng cho mỗi listener giao dịch** (`@ApplicationModuleListener`, `@TransactionalEventListener`); listener `@EventListener` không được ghi (ADR-005, đã chạy thử).
 - Sự kiện đã phát hành là hợp đồng: thêm trường được, đổi hoặc xoá trường thì tạo sự kiện mới.
 
 ### 10.2. Sự kiện ngược chiều phụ thuộc (SRS-CODE-31)
 
-Theo SRS-DEC-11. Khi `B` phụ thuộc `A` (gọi đồng bộ hoặc nghe sự kiện của `A`), mà `A` cũng cần nghe sự kiện của `B`:
+Theo SRS-DEC-11 (bản sửa 27/11/2026). Khi `B` đã phụ thuộc `A` (gọi đồng bộ `A`), mà `A` cần phản ứng với sự kiện của `B`: `A` **không** được import sự kiện của `B`, vì Modulith tính phụ thuộc theo kiểu và sẽ báo vòng `A → B → A`.
 
-1. `A` khai báo trong `A.api.events` một **interface** mô tả đúng dữ liệu `A` cần.
-2. Sự kiện của `B` `implements` interface đó.
-3. Listener của `A` nhận kiểu interface. Spring giao sự kiện theo kiểu gán được nên listener vẫn nhận.
-
-Kết quả: chỉ còn `B → A`, không vòng.
+Cách làm: **phía phát tự chuyển tiếp**. `B` nghe chính sự kiện của mình trong `infrastructure.event`, rồi gọi use case `driving` của `A`. Phụ thuộc chỉ còn `B → A`, đúng chiều đã có.
 
 ```java
-// ordering/api/events/OrderPaymentSucceeded.java — ordering nói "tôi cần biết điều này"
-public interface OrderPaymentSucceeded {
-    UUID eventId();
-    UUID orderId();
-    UUID paymentId();
-    long amount();
-}
-
-// payment/api/events/PaymentSucceeded.java — payment vốn đã phụ thuộc ordering
+// payment/payment/domain/event/PaymentSucceeded.java
 public record PaymentSucceeded(UUID eventId, Instant occurredAt, Actor actor,
-                               UUID orderId, UUID paymentId, long amount)
-        implements OrderPaymentSucceeded {}
+                               UUID orderId, UUID paymentId, long amount) implements DomainEvent {}
 
-// ordering/adapter/in/event/PaymentEventListener.java
+// payment/payment/infrastructure/event/PaymentEventListener.java
 @Component
 class PaymentEventListener {
-    private final ConfirmPaymentUseCase confirmPayment;
-    PaymentEventListener(ConfirmPaymentUseCase confirmPayment) { this.confirmPayment = confirmPayment; }
+    private final ConfirmOrderPaymentUseCase confirmOrderPayment;      // ordering.order.application.port.driving
+
+    PaymentEventListener(ConfirmOrderPaymentUseCase confirmOrderPayment) {
+        this.confirmOrderPayment = confirmOrderPayment;
+    }
 
     @ApplicationModuleListener
-    void on(OrderPaymentSucceeded event) {                 // SRS-ORD-16
-        confirmPayment.confirm(new ConfirmPaymentCommand(new OrderId(event.orderId()), new PaymentId(event.paymentId()), event.amount()));
+    void on(PaymentSucceeded event) {                                   // SRS-ORD-16
+        confirmOrderPayment.execute(new ConfirmOrderPaymentCommand(
+                event.eventId(), event.orderId(), event.paymentId(), event.amount()));
     }
 }
 ```
 
-Áp vào SAD 6.3: `PaymentSucceeded` implements `ordering.api.events.OrderPaymentSucceeded`; `StockStatusChanged` implements `catalog.api.events.SkuStockStatusChanged`.
+Vẫn giữ đủ tính chất của sự kiện: chạy sau commit, giao dịch riêng, gửi lại khi lỗi (SRS-GEN-16 – 18). Use case bên `A` vẫn phải idempotent theo `eventId` (SRS-GEN-17).
+
+Áp vào SAD 6.3: `PaymentSucceeded` (payment chuyển tiếp sang `ordering`), `StockStatusChanged` (inventory chuyển tiếp sang `catalog`).
 
 ---
 
@@ -432,16 +665,16 @@ class PaymentEventListener {
 | Chủ đề | Quy ước |
 |---|---|
 | Phiên bản | Java 25. Dùng `record`, `sealed`, `switch` pattern, text block. `var` chỉ khi kiểu đã rõ ở vế phải |
-| Lombok, MapStruct | **Không dùng.** Record thay getter/constructor; mapper viết tay dễ đọc, dễ debug, không sinh code ngầm |
-| Inject | Chỉ qua constructor, trường `private final`. Không `@Autowired` trên trường (ARCH-09) |
-| Phạm vi truy cập | Class trong `service` và `adapter` để **package-private**; `public` chỉ cho `api`, `domain`, `port.in`, `port.out` (các gói khác cần thấy) (ARCH-11) |
-| Bean | `@Service` cho service, `@RestController`, `@Component` cho adapter. Không `@Repository` (chỉ dùng để dịch lỗi của JPA, ở đây không cần). **Một cách duy nhất** (SRS-DEC-16): không đăng ký service hay adapter bằng phương thức `@Bean` trong class `@Configuration`. `@Bean` chỉ dùng cho đối tượng của thư viện, ví dụ `Clock`, `RestClient` |
-| Null | Mỗi gói có `@NullMarked` (JSpecify) trong `package-info.java`: mặc định không null, chỗ có thể null đánh `@Nullable`. Tìm một thứ có thể không có thì trả `Optional`; không dùng `Optional` làm tham số hay trường |
-| Thời gian | Inject `java.time.Clock` (bean ở `platform`), lấy `Instant` rồi truyền vào domain. Không `LocalDateTime` cho thời điểm; ngày theo giờ Việt Nam tính bằng `ZoneId.of("Asia/Ho_Chi_Minh")` (SRS-GEN §8) |
-| Tiền | `shared.Money`, không dùng `long` trần trong domain, không dùng `double` ở bất kỳ đâu |
+| Lombok, MapStruct | **Không dùng.** Record thay getter, constructor; mapper viết tay dễ đọc, dễ debug, không sinh code ngầm |
+| Inject | Chỉ qua constructor, trường `private final`. Không `@Autowired` trên trường hay setter (ARCH-09) |
+| Phạm vi truy cập | Class trong `application.service`, `infrastructure.restapi` (controller), `infrastructure.adapter`, `infrastructure.event`, `infrastructure.scheduler` để **package-private**: không gói nào cần thấy chúng (ARCH-11). Các gói khác `public` vì được dùng từ gói khác |
+| Bean | `@Service` cho service; `@RestController`; `@Component` cho adapter, listener, tác vụ. Không `@Repository` (chỉ để dịch lỗi của JPA, ở đây không cần). **Một cách duy nhất** (SRS-DEC-16): không đăng ký service hay adapter bằng phương thức `@Bean`. `@Bean` chỉ dùng cho đối tượng của thư viện (`Clock`, `RestClient`, `TransactionTemplate`). `UuidV7IdGenerator` là `@Component` trong `common.id` |
+| Null | Mỗi gói có class đều có `@NullMarked` (JSpecify) trong `package-info.java` (ARCH-22; `@NullMarked` không lan xuống gói con): mặc định không null, chỗ có thể null đánh `@Nullable`. Tìm một thứ có thể không có thì trả `Optional`; không dùng `Optional` làm tham số hay trường |
+| Thời gian | Inject `java.time.Clock` (kiểu của JDK, bean khai ở `common.time`), lấy `Instant` rồi truyền vào domain. Không `LocalDateTime` cho thời điểm; ngày theo giờ Việt Nam tính bằng `ZoneId.of("Asia/Ho_Chi_Minh")` (SRS-GEN mục 8) |
+| Tiền | `common.domain.valueobject.Money`, không dùng `long` trần trong domain, không dùng `double` ở bất kỳ đâu |
 | Collection | Trả `List.copyOf`, `Set.copyOf`. Không trả `null` thay collection rỗng |
 | Log | SLF4J, `private static final Logger log = LoggerFactory.getLogger(X.class)`. Dữ liệu thêm qua MDC/structured logging (SRS-GEN-20). Không log dữ liệu cấm (SRS-GEN-21). `ERROR` chỉ cho việc cần người xử lý |
-| Cấu hình kỹ thuật | `@ConfigurationProperties` là `record`, tiền tố `shop.<module>`, có `@Validated`. Cấu hình nghiệp vụ `CFG-` đọc qua `settings.api`, không đặt trong `application.yml` |
+| Cấu hình kỹ thuật | `@ConfigurationProperties` là `record` trong `infrastructure.config`, tiền tố `shop.<module>`, có `@Validated`, đăng ký bằng `@ConfigurationPropertiesScan` trên `ShopApplication`. Cấu hình nghiệp vụ `CFG-` đọc qua use case của `settings.setting`, không đặt trong `application.yml` |
 | Comment | Ghi **vì sao**, kèm mã yêu cầu (`// RULE-ORD-04`, `// SRS-ORD-16`). Không ghi lại điều code đã nói |
 | Định dạng | Palantir Java Format qua Spotless (4 space, 120 cột), chạy `spotless:check` trong CI. Import không dùng `*` |
 
@@ -449,40 +682,69 @@ class PaymentEventListener {
 
 ## 12. Test
 
-**SRS-CODE-33.** Theo [11-kiem-thu](11-kiem-thu.md). Bố trí cụ thể:
+**SRS-CODE-33.** Theo [11-kiem-thu](11-kiem-thu.md). Test đặt **cùng gói** với class được test:
 
 | Tầng | Đặt ở | Tên class | Chạy bằng |
 |---|---|---|---|
-| Domain | Cùng gói với class được test | `OrderTest` | Surefire (`mvn test`), không Spring |
-| Service (khi luật điều phối phức tạp) | `…application.service` | `CustomerOrderServiceTest` | Surefire, port giả viết tay (không mock framework cho port đơn giản) |
-| Module | Gói gốc module | `OrderingModuleIT` | Failsafe (`mvn verify`), `@ApplicationModuleTest` + Testcontainers |
-| Adapter lưu trữ | `…adapter.out.persistence` | `OrderPersistenceAdapterIT` | Failsafe, `@DataJdbcTest` + Testcontainers |
-| Web | `…adapter.in.web` | `OrderControllerTest` | `@WebMvcTest`, use case giả |
-| API đầy đủ | `com.fashionshop.api` | `CheckoutApiIT` | Failsafe, ứng dụng đầy đủ |
-| Kiến trúc | `com.fashionshop.architecture` | `ModularityTest`, `LayerRulesTest` | Surefire |
+| Domain | `…domain.model`, `…domain.valueobject` | `OrderTest`, `CategoryTreeTest` | Surefire (`mvn test`), không Spring |
+| Service (khi điều phối phức tạp) | `…application.service` | `CancelOrderServiceTest` | Surefire, port giả viết tay (không mock framework cho port đơn giản) |
+| Mapper | `…infrastructure.mapper` | `OrderMapperTest` | Surefire |
+| Adapter lưu trữ | `…infrastructure.adapter` | `OrderPersistenceAdapterIT`, `CategoryReadJdbcAdapterIT` | Failsafe (`mvn verify`), `@DataJdbcTest` + Testcontainers |
+| Web | `…infrastructure.restapi` | `CategoryControllerTest` | `@WebMvcTest`, use case giả |
+| Module | Gói gốc module | `OrderingModuleIT` | Failsafe, `@ApplicationModuleTest` + Testcontainers |
+| API đầy đủ | `com.fashionshop.api` (mọi `…ApiIT`, kể cả của `common`) | `StatusApiIT`, `CategoryApiIT`, `CheckoutApiIT` | Failsafe, ứng dụng đầy đủ |
+| Kiến trúc | `com.fashionshop.architecture` | `ModularityTest`, `LayerRulesTest`, `CommonRulesTest`, `CodingRulesTest` | Surefire |
+| `common` | Cùng gói với class (`common.web`, …) | `ProblemDetailsHandlerTest`, `RequestIdFilterTest` | Surefire |
 
 - Hậu tố `IT` cho test cần container; `Test` cho test không cần. Nhờ vậy `mvn test` chạy trong vài giây.
-- Builder dữ liệu ở `src/test/java/com/fashionshop/<module>/fixtures/`, tên `<Danh từ>Fixtures` với phương thức `anOrder()`, `aPlacedCodOrder()` (SRS-TST-02).
+- Builder dữ liệu ở `src/test/java/com/fashionshop/<module>/<context>/fixtures/`, tên `<Danh từ>Fixtures` với phương thức `anOrder()`, `aPlacedCodOrder()` (SRS-TST-02).
 - Thời gian trong test dùng `Clock.fixed` hoặc clock tự điều khiển, không `Thread.sleep`.
-- Một container PostgreSQL và một Redis dùng chung cho cả lần chạy (`TestcontainersConfiguration`), ghim tag ảnh khớp production (`postgres:18`, `redis:<bản đang dùng>`), không dùng `latest`.
+- Một container PostgreSQL và một Redis dùng chung cho cả lần chạy, ghim tag ảnh khớp production (`postgres:18`, `redis:<bản đang dùng>`), không dùng `latest`.
+- Fixtures được gọi `restore(…)` để dựng aggregate ở trạng thái bất kỳ: ArchUnit chỉ nạp class main (ARCH-10 không áp cho test).
+
+Cấu hình test dùng chung, ở `src/test/java/com/fashionshop/`:
+
+| Class | Dùng cho | Nội dung |
+|---|---|---|
+| `TestcontainersConfiguration` | Mọi `…IT` | `public class` (được import từ gói con), `@TestConfiguration(proxyBeanMethods = false)`, bean `PostgreSQLContainer` và Redis có `@ServiceConnection` |
+| `WebSliceTestConfiguration` | `@WebMvcTest` | `public class`, `@Import` `SecurityConfig`, `ProblemDetailsHandler`, `RequestIdFilter`, `Clock` cố định; thêm `SessionPrincipalResolver` khi lát customer hoặc ordering tạo nó |
+
+- `@ApplicationModuleTest` mặc định chỉ nạp module đang test. Bean của `common` (`Clock`, `IdGenerator`, `DomainEventPublisher`) cần thiết, nên test module khai `@ApplicationModuleTest(extraIncludes = "common")`; module phụ thuộc module khác dùng thêm `mode = BootstrapMode.DIRECT_DEPENDENCIES`, hoặc thay port gọi module khác bằng `@MockitoBean`. Đã chạy thử với Modulith 2.2: module `OPEN` **không** được nạp tự động, kể cả ở `DIRECT_DEPENDENCIES`, nên luôn khai `extraIncludes = "common"`.
+- IT của adapter dùng `@DataJdbcTest` + `@Import(TestcontainersConfiguration.class, <Adapter>.class)`: slice JDBC không quét `@Component`.
 
 ---
 
 ## 13. Kiểm tra tự động
 
-Đã duyệt 27/11/2026. Các quy tắc `ARCH-` đã chép sang [11-kiem-thu mục 2](11-kiem-thu.md#2-test-kiến-trúc):
+ARCH-01 – 07 định nghĩa ở [11-kiem-thu mục 2](11-kiem-thu.md#2-test-kiến-trúc); ARCH-08 trở đi định nghĩa **chỉ ở đây** (11-kiem-thu không chép lại).
+
+**Phạm vi luật ArchUnit** (cách test xác định context và tầng, để luật không báo nhầm):
+
+- Chỉ nạp class main (`ImportOption.DoNotIncludeTests`). `package-info` vẫn được nạp (annotation của gói đọc từ nó, ARCH-22), nhưng **không lấy làm đối tượng** của các luật về phụ thuộc và tên (nó mang `@NamedInterface`, `@ApplicationModule` của Modulith).
+- Luật về tầng của context gọi `.allowEmptyShould(true)`: ở walking skeleton chưa có context nào, luật không khớp class nào nhưng không được đỏ. Không tắt toàn cục (`archRule.failOnEmptyShould`), để luật gõ sai mẫu gói vẫn bị phát hiện ở `common`.
+- Chia class test: `ModularityTest` (ARCH-01, `ApplicationModules.verify()`), `LayerRulesTest` (ARCH-02, 03, 05, 08, 10 – 18, 20, 23), `CommonRulesTest` (ARCH-04, 19), `CodingRulesTest` (ARCH-09, 21, 22). ARCH-06, 07 thêm vào `LayerRulesTest` ở lát inventory, payment.
+- **Context** là gói `com.fashionshop.<module>.<context>` với `<module>` khác `common`. Danh sách module và context là hằng trong test, khớp bảng SRS-CODE-36; context lạ làm ARCH-14 đỏ.
+- Luật về tầng viết theo gói đầy đủ `com.fashionshop.(*).(*).<tầng>..` (VD `com.fashionshop.(*).(*).domain..`), **không** dùng `..domain..`, vì `..domain..` khớp cả `common.domain.usecase`.
+- `common` chịu ARCH-04, 09, 16, 19 và ARCH-21, 22. Các luật về tầng của context không áp cho `common`.
 
 | ID | Quy tắc | Công cụ |
 |---|---|---|
-| ARCH-08 | `@Transactional` (đặt trực tiếp) chỉ có ở `..application.service..` và, với module CRUD đơn giản, ở class `…Service` trong `..core..` ([mục 15](#15-module-crud-đơn-giản)). `@ApplicationModuleListener` có sẵn giao dịch, không tính | ArchUnit |
-| ARCH-09 | Không trường nào có `@Autowired`, `@Value`, `@Inject` | ArchUnit |
-| ARCH-10 | Chỉ `..adapter.out.persistence..` gọi `restore(…)` của aggregate | ArchUnit |
-| ARCH-11 | Class trong `..adapter..` và `..application.service..` không `public` | ArchUnit |
-| ARCH-12 | `..api..` không phụ thuộc `..domain..`, `..application..`, `..adapter..` | ArchUnit |
-| ARCH-13 | `..adapter.in.web..` không phụ thuộc `..application.port.out..` | ArchUnit |
-| ARCH-14 | Gói gốc module chỉ chứa `package-info` | ArchUnit |
-| ARCH-15 | Tên class đúng hậu tố theo gói (SRS-CODE-07) | ArchUnit |
-| ARCH-16 | `@RestController`, `@Controller` chỉ có ở `..adapter.in.web..`. `@ApplicationModuleListener`, `@EventListener`, `@TransactionalEventListener` chỉ có ở `..adapter.in.event..`. `@Scheduled` chỉ có ở `..adapter.in.scheduler..` (SRS-DEC-13) | ArchUnit |
+| ARCH-08 | `@Transactional` (đặt trực tiếp) chỉ có ở `application.service`. `@ApplicationModuleListener` có sẵn giao dịch (meta-annotation), không tính | ArchUnit |
+| ARCH-09 | Không trường hay setter nào có `@Autowired`, `@Value`, `@Inject` | ArchUnit |
+| ARCH-10 | Chỉ `infrastructure.mapper` gọi `restore(…)` của aggregate | ArchUnit |
+| ARCH-11 | Class trong `application.service`, `infrastructure.adapter`, `infrastructure.event`, `infrastructure.scheduler` và đúng gói `infrastructure.restapi` (không tính `uidto`) không `public` | ArchUnit |
+| ARCH-12 | `application.dto` và `application.port.driving` chỉ phụ thuộc JDK, `org.jspecify..`, `common.domain..` và `application.dto` **của chính context** | ArchUnit |
+| ARCH-13 | `infrastructure.restapi` không phụ thuộc `application.port.driven` | ArchUnit |
+| ARCH-14 | Gói gốc module chỉ có `package-info`. Gói cấp hai là context có trong danh sách SRS-CODE-36; trong context chỉ có các gói ở mục 2.3, không gói con nào dưới `port.driving`, `dto`, `domain.event` | ArchUnit |
+| ARCH-15 | Tên class đúng hậu tố theo gói (bảng ở SRS-CODE-07) | ArchUnit |
+| ARCH-16 | `@RestController`, `@Controller` chỉ ở `infrastructure.restapi` và `common.(*).restapi`. `@ApplicationModuleListener`, `@EventListener`, `@TransactionalEventListener` chỉ ở `infrastructure.event` và `common..`. `@Scheduled` chỉ ở `infrastructure.scheduler` và `common..`. `@ConfigurationProperties` chỉ ở `infrastructure.config` và `common..` (SRS-DEC-13) | ArchUnit |
+| ARCH-17 | `domain` của một context không phụ thuộc gói nào của context khác (luật 3) | ArchUnit, điều kiện tự viết so context nguồn và đích |
+| ARCH-18 | Phụ thuộc sang context khác chỉ từ `infrastructure`, và chỉ tới `application.port.driving`, `application.dto`, `domain.event` của context đó (luật 4, 5) | ArchUnit, điều kiện tự viết |
+| ARCH-19 | `common.domain` chỉ phụ thuộc JDK, `org.jspecify..` và chính nó; các khối con `common.(*)` không phụ thuộc vòng (luật 7) | ArchUnit |
+| ARCH-20 | Các context không phụ thuộc vòng, kể cả trong cùng module (SRS-CODE-36): `slices().matching("com.fashionshop.(*).(*)..").that(<namePart(1) khác "common">).should().beFreeOfCycles()` | ArchUnit |
+| ARCH-21 | Không phương thức `@Bean` nào trả kiểu nằm trong `application.service` hoặc `infrastructure.restapi`, `.adapter`, `.event`, `.scheduler` (SRS-CODE-32, SRS-DEC-16) | ArchUnit |
+| ARCH-22 | Mọi gói có class trong `com.fashionshop` (kể cả gói gốc chứa `ShopApplication`) có `@NullMarked` trên `package-info` (`JavaPackage.isAnnotatedWith`) | ArchUnit |
+| ARCH-23 | Tên đơn của interface trong `persistence.repository` không trùng nhau toàn ứng dụng (tên bean của Spring Data) | ArchUnit |
 | FMT-01 | Định dạng code | Spotless `check` |
 | HOOK-01 | Git hook bằng lefthook (`lefthook.yml` ở gốc repo, SRS-DEC-15). Pre-commit: `gitleaks` quét phần đã stage, Spotless kiểm file Java đã đổi. Pre-push: `./mvnw test` (Surefire, không container). Không dùng `--no-verify` | lefthook |
 | SCAN-01 | `gitleaks` quét toàn repo trong CI, chạy lại cả FMT-01 vì hook có thể bị bỏ qua (SRS-DEC-15) | gitleaks |
@@ -490,23 +752,25 @@ class PaymentEventListener {
 
 ---
 
-## 14. Module mẫu: khách huỷ đơn (US-23)
+## 14. Lát cắt mẫu: khách huỷ đơn (US-23)
 
-Một lát cắt đi qua mọi tầng, theo SRS-ORD-14, T5/T7. Rút gọn phần lặp; import bỏ qua.
+Một lát cắt đi qua mọi tầng, theo SRS-ORD-14, T5/T7. Rút gọn phần lặp; import bỏ qua. Context: `ordering.order`.
 
 ### 14.1. Luồng
 
 ```text
 POST /api/v1/orders/{orderNumber}/cancellation        { "reason": "CHANGED_MIND", "note": null }
- → OrderController              kiểm DTO, OrderNumber.parse, dựng Viewer từ phiên → CancelOrderCommand
- → CancelOrderUseCase           (interface, port.in)
- → CustomerOrderService         @Transactional
-     → OrderRepository.findByNumberForUpdate     SELECT … FOR UPDATE (SRS-ORD-01)
-     → order.isVisibleTo(viewer)                 không → 404 NOT_FOUND (SRS-ORD-11)
-     → order.cancelByCustomer(…)                 sai trạng thái → 409 INVALID_STATE_TRANSITION
-     → InventoryPort.release                     → InventoryModuleAdapter → inventory.api
-     → OrderRepository.update                    sửa orders, chèn order_status_history
-     → publishEvent(OrderCancelled)              → bảng sự kiện Modulith, cùng giao dịch
+ → OrderController (restapi)        kiểm request, chép SessionPrincipal sang OrderRequester → CancelOrderCommand (dữ liệu thô)
+ → CancelOrderUseCase (driving)     interface
+ → CancelOrderService (service)     @Transactional
+     → OrderNumber.parse, CancelReason.parse                  sai → 400 VALIDATION_FAILED (InvalidOrderNumberException, InvalidCancelReasonException)
+     → OrderViews.viewerOf(requester)                         dựng Viewer (value object)
+     → OrderRepositoryPort.findByNumberForUpdate              SELECT … FOR UPDATE (SRS-ORD-01)
+     → order.isVisibleTo(viewer)                              không → OrderNotFoundException, 404 (SRS-ORD-11)
+     → order.cancelByCustomer(…)                              sai trạng thái → 409; ghi OrderCancelled
+     → StockPort.release                                      → StockAdapter → ReleaseStockUseCase của inventory (MANDATORY)
+     → OrderRepositoryPort.update                             sửa orders, chèn order_status_history
+     → eventPublisher.publishAll(order.pullDomainEvents())    → bảng sự kiện Modulith, cùng giao dịch
  ← 200 OrderResponse
 Sau commit: payment nghe OrderCancelled (hoàn tiền nếu đã trả, US-23 #2), notification gửi email (US-23 #1)
 ```
@@ -514,102 +778,139 @@ Sau commit: payment nghe OrderCancelled (hoàn tiền nếu đã trả, US-23 #2
 ### 14.2. Domain
 
 ```java
-public final class Order {
+// ordering/order/domain/model/Order.java
+public final class Order extends AggregateRoot<OrderId> {
     private final OrderId id;
     private final OrderNumber number;
     private final @Nullable CustomerId customerId;
     private final Email email;
     private OrderStatus status;
     private @Nullable CancelReason cancelReason;
-    private @Nullable UUID paidPaymentId;
+    private @Nullable PaymentId paidPaymentId;                                   // id do ordering tự khai (mục 3.1)
     private final List<OrderLine> lines;
-    private final List<StatusChange> newStatusChanges = new ArrayList<>();
+    private final List<StatusChange> newStatusChanges = new ArrayList<>();   // StatusChange: record trong domain.valueobject, có id
 
     private Order(/* mọi trường */) { /* gán */ }
 
-    public static Order place(OrderId id, OrderNumber number, /* … */ Instant now) { /* kiểm bất biến, T1/T2 */ }
+    public static Order place(OrderId id, OrderNumber number, /* … */ Instant now, IdGenerator ids) { /* T1/T2 */ }
 
-    /** Chỉ adapter lưu trữ dùng (ARCH-10). */
+    /** Chỉ infrastructure.mapper dùng (ARCH-10). */
     public static Order restore(/* mọi trường */) { return new Order(/* … */); }
 
-    public boolean isVisibleTo(Viewer viewer) {                       // SRS-ORD-11
+    public boolean isVisibleTo(Viewer viewer) {                                         // SRS-ORD-11
         return viewer.recentOrderNumbers().contains(number)
             || (customerId != null && customerId.equals(viewer.customerId()))
             || (viewer.verifiedEmail() != null && viewer.verifiedEmail().equals(email));
     }
 
-    public void cancelByCustomer(CancelReason reason, @Nullable String note, Actor actor, Instant now) {
-        if (!reason.allowedFor(ActorType.CUSTOMER)) {                 // SRS-ORD-02
-            throw new DomainException(ErrorCode.VALIDATION_FAILED, "Lý do huỷ không hợp lệ");
+    public void cancelByCustomer(CancelReason reason, @Nullable String note, Actor actor, Instant now, IdGenerator ids) {
+        if (!reason.isAllowedFor(ActorType.CUSTOMER)) {                                  // SRS-ORD-02
+            throw new InvalidCancelReasonException(reason);
         }
         if (reason == CancelReason.OTHER && (note == null || note.isBlank())) {
-            throw new DomainException(ErrorCode.VALIDATION_FAILED, "Lý do Khác cần ghi chú");
+            throw new CancelNoteRequiredException();
         }
-        if (status != OrderStatus.AWAITING_PAYMENT && status != OrderStatus.PLACED) {   // T5, T7
-            throw new DomainException(ErrorCode.INVALID_STATE_TRANSITION, "Đơn không còn huỷ được");
+        if (status != OrderStatus.AWAITING_PAYMENT && status != OrderStatus.PLACED) {     // T5, T7
+            throw new InvalidOrderTransitionException(status, OrderStatus.CANCELLED);
         }
-        changeStatus(OrderStatus.CANCELLED, reason.name(), note, actor, now);
+        OrderStatus previous = status;
+        changeStatus(OrderStatus.CANCELLED, reason.name(), note, actor, now, ids);
         this.cancelReason = reason;
+        registerEvent(new OrderCancelled(ids.next(), now, actor, id.value(), number.value(),     // SRS-ORD-03
+                previous.name(), reason.name(), "CUSTOMER", paidPaymentId == null ? null : paidPaymentId.value()));
     }
 
-    private void changeStatus(OrderStatus to, @Nullable String reason, @Nullable String note, Actor actor, Instant now) {
-        newStatusChanges.add(new StatusChange(status, to, reason, note, actor, now));   // RULE-ORD-03
+    private void changeStatus(OrderStatus to, @Nullable String reason, @Nullable String note, Actor actor, Instant now,
+                              IdGenerator ids) {
+        newStatusChanges.add(new StatusChange(ids.next(), status, to, reason, note, actor, now));   // RULE-ORD-03
         this.status = to;
     }
 
+    @Override
+    public OrderId id() { return id; }
     public List<StatusChange> newStatusChanges() { return List.copyOf(newStatusChanges); }
     public List<OrderLine> lines() { return List.copyOf(lines); }
     public OrderStatus status() { return status; }
-    public Optional<CancelReason> cancelReason() { return Optional.ofNullable(cancelReason); }
-    public Optional<UUID> paidPaymentId() { return Optional.ofNullable(paidPaymentId); }
     // các getter khác
 }
+
+// ordering/order/domain/exception/InvalidOrderTransitionException.java
+public class InvalidOrderTransitionException extends DomainException {
+    public InvalidOrderTransitionException(OrderStatus from, OrderStatus to) {
+        super(ErrorCode.INVALID_STATE_TRANSITION, "Đơn không chuyển được từ " + from + " sang " + to);
+    }
+}
+
+// ordering/order/domain/valueobject/CustomerId.java — id khách do ordering tự khai (mục 3.1), không import của customer
+public record CustomerId(UUID value) implements ValueObject {}
+
+// ordering/order/domain/valueobject/Viewer.java — ai đang xem đơn (SRS-ORD-11)
+public record Viewer(Actor actor, Set<OrderNumber> recentOrderNumbers,
+                     @Nullable CustomerId customerId, @Nullable Email verifiedEmail) implements ValueObject {}
+
+// ordering/order/domain/event/OrderCancelled.java
+public record OrderCancelled(UUID eventId, Instant occurredAt, Actor actor, UUID orderId, String orderNumber,
+                             String previousStatus, String reason, String cancelledBy, @Nullable UUID paidPaymentId)
+        implements DomainEvent {}
 ```
 
 ### 14.3. Application
 
 ```java
+// ordering/order/application/port/driving/CancelOrderUseCase.java
+public interface CancelOrderUseCase extends UseCase<CancelOrderCommand, OrderView> {}
+
+// ordering/order/application/dto/CancelOrderCommand.java
+public record CancelOrderCommand(String orderNumber, String reason, @Nullable String note, OrderRequester requester)
+        implements Command {}
+
+// ordering/order/application/dto/OrderRequester.java — người gửi yêu cầu, dữ liệu thô từ phiên
+public record OrderRequester(Actor actor, Set<String> recentOrderNumbers,
+                             @Nullable UUID customerId, @Nullable String verifiedEmail) {}
+
+// ordering/order/application/port/driven/StockPort.java
+public interface StockPort {
+    void release(OrderId orderId, OrderNumber number, List<OrderLine> lines, Actor actor);   // stock_movement cần mã đơn, người làm
+}
+
+// ordering/order/application/service/CancelOrderService.java
 @Service
-class CustomerOrderService implements CancelOrderUseCase /*, PlaceOrderUseCase, … */ {
-    private final OrderRepository orders;
-    private final InventoryPort inventory;
-    private final ApplicationEventPublisher events;
+class CancelOrderService implements CancelOrderUseCase {
+    private final OrderRepositoryPort orders;
+    private final StockPort stock;
+    private final DomainEventPublisher eventPublisher;
     private final IdGenerator ids;
     private final Clock clock;
 
-    CustomerOrderService(OrderRepository orders, InventoryPort inventory,
-                         ApplicationEventPublisher events, IdGenerator ids, Clock clock) { /* gán */ }
+    CancelOrderService(OrderRepositoryPort orders, StockPort stock, DomainEventPublisher eventPublisher,
+                       IdGenerator ids, Clock clock) { /* gán */ }
 
     @Override
     @Transactional
-    public OrderView cancel(CancelOrderCommand cmd) {
-        Order order = orders.findByNumberForUpdate(cmd.orderNumber())
-                .filter(o -> o.isVisibleTo(cmd.viewer()))
-                .orElseThrow(() -> new DomainException(ErrorCode.NOT_FOUND, "Không tìm thấy đơn hàng"));
+    public OrderView execute(CancelOrderCommand command) {
+        OrderNumber number = OrderNumber.parse(command.orderNumber());
+        CancelReason reason = CancelReason.parse(command.reason());
+        Viewer viewer = OrderViews.viewerOf(command.requester());
+        Order order = orders.findByNumberForUpdate(number)
+                .filter(found -> found.isVisibleTo(viewer))
+                .orElseThrow(() -> new OrderNotFoundException(number));
 
-        OrderStatus previous = order.status();
-        Instant now = clock.instant();
-        order.cancelByCustomer(cmd.reason(), cmd.note(), cmd.viewer().actor(), now);
+        order.cancelByCustomer(reason, command.note(), viewer.actor(), clock.instant(), ids);
 
-        inventory.release(order.id(), order.lines());
-        orders.update(order);
-        events.publishEvent(cancelledEvent(order, previous, cmd.viewer().actor(), now));
-        return OrderView.from(order);
-    }
-
-    // SRS-ORD-03. Dựng ở service vì api.events không được biết kiểu domain (quy tắc 5)
-    private OrderCancelled cancelledEvent(Order order, OrderStatus previous, Actor actor, Instant now) {
-        return new OrderCancelled(ids.next(), now, actor,
-                order.id().value(), order.number().value(), previous.name(),
-                order.cancelReason().orElseThrow().name(), "CUSTOMER",
-                order.paidPaymentId().orElse(null));                 // UUID, có thể null nếu chưa trả online
+        stock.release(order.id(), order.number(), order.lines(), viewer.actor());
+        orders.update(order);                                                 // Order không có cột version (SRS-CODE-24)
+        eventPublisher.publishAll(order.pullDomainEvents());
+        return OrderViews.from(order);
     }
 }
 ```
 
-### 14.4. Adapter vào
+`OrderViews` là class tĩnh package-private trong `application.service`, đổi qua lại giữa dto và domain cho các service của context. Không đặt `from(Order)` trong `OrderView`, vì như vậy dto phụ thuộc domain (ARCH-12).
+
+### 14.4. Infrastructure phía vào
 
 ```java
+// ordering/order/infrastructure/restapi/OrderController.java
 @RestController
 @RequestMapping("/api/v1/orders")
 class OrderController {
@@ -620,28 +921,34 @@ class OrderController {
     @PostMapping("/{orderNumber}/cancellation")
     OrderResponse cancel(@PathVariable String orderNumber,
                          @Valid @RequestBody CancelOrderRequest body,
-                         SessionPrincipal who) {                        // platform.security dựng từ phiên
-        var command = new CancelOrderCommand(
-                OrderNumber.parse(orderNumber), body.reason(), body.note(), ViewerMapper.from(who));
-        return OrderResponse.from(cancelOrder.cancel(command));
+                         SessionPrincipal who) {                          // common.security dựng từ phiên
+        var command = new CancelOrderCommand(orderNumber, body.reason(), body.note(), requesterOf(who));
+        return OrderResponse.from(cancelOrder.execute(command));
+    }
+
+    private static OrderRequester requesterOf(SessionPrincipal who) {
+        return new OrderRequester(who.actor(), who.recentOrderNumbers(), who.customerId(), who.verifiedEmail());
     }
 }
 
-record CancelOrderRequest(@NotNull CancelReason reason, @Size(max = 500) @Nullable String note) {}
+// ordering/order/infrastructure/restapi/uidto/CancelOrderRequest.java
+public record CancelOrderRequest(
+        @NotBlank @Size(max = 40) String reason,          // lý do nào hợp lệ cho ai là luật domain (CancelReason, SRS-CODE-20)
+        @Size(max = 500) @Nullable String note) {}
 ```
 
-`SessionPrincipal` được `ordering.api` dùng (05-ordering mục 7) nên đặt ở `shared`, `platform.security` dựng nó từ phiên (SRS-GEN-08).
+`SessionPrincipal` do `common.security` dựng từ phiên (SRS-GEN-08). Controller chép dữ liệu thô sang `OrderRequester` (dto); service dựng `Viewer` (value object) từ đó.
 
-### 14.5. Adapter ra
+### 14.5. Infrastructure phía ra
 
 ```java
+// ordering/order/infrastructure/adapter/OrderPersistenceAdapter.java
 @Component
-class OrderPersistenceAdapter implements OrderRepository {
+class OrderPersistenceAdapter implements OrderRepositoryPort {
     private final JdbcClient jdbc;
     private final JdbcAggregateTemplate aggregates;
-    private final IdGenerator ids;                                    // id cho dòng lịch sử
 
-    OrderPersistenceAdapter(JdbcClient jdbc, JdbcAggregateTemplate aggregates, IdGenerator ids) { /* gán */ }
+    OrderPersistenceAdapter(JdbcClient jdbc, JdbcAggregateTemplate aggregates) { /* gán */ }
 
     @Override
     public Optional<Order> findByNumberForUpdate(OrderNumber number) {
@@ -649,46 +956,49 @@ class OrderPersistenceAdapter implements OrderRepository {
                 .param("number", number.value())
                 .query(UUID.class)
                 .optional()
-                .map(id -> OrderRecordMapper.toDomain(aggregates.findById(id, OrderRecord.class), loadLines(id)));
+                .map(id -> OrderMapper.toDomain(
+                        Objects.requireNonNull(aggregates.findById(id, OrderJdbcEntity.class)), loadLines(id)));   // vừa khoá dòng nên chắc chắn có
     }
 
     @Override
     public void add(Order order) {
-        aggregates.insert(OrderRecordMapper.toRecord(order));
-        insertLines(order);                                           // order_line: chèn một lần (SRS-CODE-25)
+        aggregates.insert(OrderMapper.toEntity(order));
+        insertLines(order);                                                 // order_line: chèn một lần (SRS-CODE-25)
         appendHistory(order);
     }
 
     @Override
     public void update(Order order) {
-        aggregates.update(OrderRecordMapper.toRecord(order));
+        aggregates.update(OrderMapper.toEntity(order));
         appendHistory(order);
     }
 
     private void appendHistory(Order order) {
-        for (StatusChange c : order.newStatusChanges()) {
+        for (StatusChange change : order.newStatusChanges()) {
             jdbc.sql("""
                     INSERT INTO ordering.order_status_history
                       (id, order_id, from_status, to_status, reason, note, actor_type, actor_id, created_at)
                     VALUES (:id, :orderId, :from, :to, :reason, :note, :actorType, :actorId, :at)
                     """)
-                .param("id", ids.next()) /* … */
+                .param("id", change.id()) /* … id do domain sinh (SRS-CODE-10) */
                 .update();
         }
     }
     // loadLines, insertLines
 }
 
+// ordering/order/infrastructure/adapter/StockAdapter.java
 @Component
-class InventoryModuleAdapter implements InventoryPort {
-    private final InventoryApi inventory;                             // inventory.api
-    InventoryModuleAdapter(InventoryApi inventory) { this.inventory = inventory; }
+class StockAdapter implements StockPort {
+    private final ReleaseStockUseCase releaseStock;                         // inventory.stock.application.port.driving
+
+    StockAdapter(ReleaseStockUseCase releaseStock) { this.releaseStock = releaseStock; }
 
     @Override
-    public void release(OrderId orderId, List<OrderLine> lines) {
-        inventory.release(orderId.value(), lines.stream()
-                .map(l -> new StockLine(l.skuId().value(), l.quantity()))
-                .toList());
+    public void release(OrderId orderId, OrderNumber number, List<OrderLine> lines, Actor actor) {
+        releaseStock.execute(new ReleaseStockCommand(orderId.value(), number.value(), lines.stream()
+                .map(line -> new StockLine(line.skuId().value(), line.quantity()))     // SkuId của ordering
+                .toList(), actor));
     }
 }
 ```
@@ -697,35 +1007,40 @@ class InventoryModuleAdapter implements InventoryPort {
 
 | Test | Tầng | Kiểm |
 |---|---|---|
-| `OrderTest.US23_AC1_huy_don_COD_o_PLACED` | Domain | Trạng thái `CANCELLED`, có `StatusChange` |
-| `OrderTest.US23_AC3_khong_huy_duoc_don_CONFIRMED` | Domain | `INVALID_STATE_TRANSITION` |
-| `OrderTest.tu_choi_huy_khi_ly_do_OTHER_thieu_ghi_chu` | Domain | `VALIDATION_FAILED` |
+| `OrderTest.US23_AC1_huy_don_COD_o_PLACED` | Domain | Trạng thái `CANCELLED`, có `StatusChange`, `pullDomainEvents()` có một `OrderCancelled` |
+| `OrderTest.US23_AC3_khong_huy_duoc_don_CONFIRMED` | Domain | `InvalidOrderTransitionException` |
+| `OrderTest.tu_choi_huy_khi_ly_do_OTHER_thieu_ghi_chu` | Domain | `CancelNoteRequiredException` |
 | `OrderingModuleIT.US23_AC1_huy_don_nha_hang_va_phat_OrderCancelled` | Module | Tồn kho khả dụng tăng lại; `Scenario` của Modulith thấy `OrderCancelled` |
 | `OrderingModuleIT.US23_AC4_nhan_vien_xac_nhan_cung_luc_khach_huy_chi_mot_thanh_cong` | Module | Hai luồng song song: đúng một thành công, một nhận `INVALID_STATE_TRANSITION` |
 | `OrderControllerTest.huy_don_cua_nguoi_khac_tra_404` | Web | 404, body Problem Details |
-| `OrderRecordMapperTest.khu_hoi_giu_nguyen_du_lieu` | Lưu trữ | `toDomain(toRecord(x))` bằng `x` |
+| `OrderMapperTest.khu_hoi_giu_nguyen_du_lieu` | Mapper | `toDomain(toEntity(x), dòng của x)` bằng `x` |
 
 ---
 
-## 15. Module CRUD đơn giản
+## 15. Module chỉ có một context
 
-`content`, `settings`, `audit`, `location` (SRS-GEN-01) gộp `domain` và `application` thành gói `core`, vẫn giữ `api` và `adapter`:
+`settings`, `content`, `audit`, `location`, `notification` có nghiệp vụ đơn giản. Bản 1.0 cho các module này gộp `domain` và `application` thành gói `core`. Bản 2.0 **bỏ** khuôn rút gọn: các module này cũng có một context đủ ba tầng, chỉ tạo những gói thật sự dùng (SRS-CODE-03).
 
 ```text
 settings/
-├── package-info.java           @ApplicationModule(allowedDependencies = { "shared" })
-├── api/
-│   ├── SettingsApi.java        đọc giá trị CFG- (có cache 30 giây, SRS-GEN §9)
-│   └── events/SettingChanged.java
-├── core/
-│   ├── Setting.java            entity + kiểm khoảng hợp lệ
-│   ├── SettingKey.java         enum CFG-
-│   ├── SettingService.java     @Service, @Transactional, @PreAuthorize
-│   └── SettingRepository.java  interface
-└── adapter/
-    ├── in/web/                 AdminSettingController, *Request, *Response
-    ├── in/module/              SettingsApiAdapter
-    └── out/persistence/        SettingRecord, JdbcSettingRepository
+├── package-info.java                      @ApplicationModule(allowedDependencies = "common")
+└── setting/
+    ├── domain/
+    │   ├── model/                         Setting, SettingKey (enum CFG-)
+    │   ├── event/                         SettingChanged
+    │   └── exception/                     SettingOutOfRangeException
+    ├── application/
+    │   ├── port/driving/                  SettingQueryUseCase (đọc CFG-, SRS-GEN mục 9),
+    │   │                                  UpdateSettingUseCase
+    │   ├── port/driven/                   SettingRepositoryPort
+    │   ├── service/                       SettingQueryService, UpdateSettingService (@PreAuthorize)
+    │   └── dto/                           SettingView, UpdateSettingCommand
+    └── infrastructure/
+        ├── restapi/                       AdminSettingController, uidto/…
+        ├── persistence/entity/            SettingJdbcEntity
+        ├── persistence/repository/        SettingJdbcRepository
+        ├── adapter/                       SettingPersistenceAdapter (cache 30 giây ở đây: @Cacheable khi đọc, @CacheEvict khi ghi)
+        └── mapper/                        SettingMapper
 ```
 
-Mọi quy ước khác giữ nguyên. Riêng ARCH-02 (không Spring trong domain) không áp cho `core` vì `core` chứa service; ARCH-08 cho phép `@Transactional` ở `…Service` trong `core`. Gói `core` thay cho tên `domain` để quy tắc ArchUnit không nhầm.
+Cache đặt ở adapter, không ở service: luật 2 không cho `application` dùng Spring cache, và cache là chuyện lưu trữ. Module khác đọc cấu hình bằng cách khai port riêng (`ShippingSettingsPort` của ordering) và adapter gọi `SettingQueryUseCase` (SRS-CODE-37). Mọi quy ước khác áp như module nhiều context.

@@ -21,7 +21,7 @@ User story: US-21, US-24, US-26, US-44 #1, US-51 · BRD mục 8.10 · ADR: [ADR-
 
 ## 2. Gửi
 
-**SRS-NTF-01.** Mỗi mẫu là một người nghe `@ApplicationModuleListener`. Dữ liệu đơn lấy qua `ordering.api.findForNotification(orderId)` lúc gửi (mã đơn, email, tên, dòng, tiền, địa chỉ, hãng, mã vận đơn).
+**SRS-NTF-01.** Mỗi mẫu là một người nghe `@ApplicationModuleListener`. Dữ liệu đơn lấy qua `OrderQueryUseCase.findForNotification(orderId)` của ordering lúc gửi (notification khai port riêng, adapter gọi use case này, SRS 12 SRS-CODE-37) (mã đơn, email, tên, dòng, tiền, địa chỉ, hãng, mã vận đơn).
 
 **SRS-NTF-02. Chống gửi trùng** (US-21 #3, BRD 8.10):
 
@@ -58,4 +58,4 @@ Lỗi email không bao giờ làm hỏng giao dịch nghiệp vụ, vì email ch
 
 **SRS-NTF-05.** Link trong email ghép từ `STOREFRONT_BASE_URL` / `ADMIN_BASE_URL`. Link chứa token theo dạng `/xac-thuc-email?token=…`; trang đọc token rồi gọi API bằng `POST` (token không nằm trong log truy cập của backend).
 
-**SRS-NTF-06.** Adapter gửi: `EmailSender` port. Máy cá nhân dùng SMTP tới Mailpit. Bản demo dùng nhà cung cấp chọn sau (OPEN-5 của SAD), chỉ thay adapter.
+**SRS-NTF-06.** Adapter gửi: port `EmailSenderPort` (hiện thực `EmailSenderSmtpAdapter`). Máy cá nhân dùng SMTP tới Mailpit. Bản demo dùng nhà cung cấp chọn sau (OPEN-5 của SAD), chỉ thay adapter.

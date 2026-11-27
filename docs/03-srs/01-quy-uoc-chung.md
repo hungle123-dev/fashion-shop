@@ -11,11 +11,10 @@
 ├── backend/                   ← Maven, một artifact Spring Boot
 │   └── src/main/java/com/fashionshop/
 │       ├── ShopApplication.java
-│       ├── shared/            ← Money, Email, PhoneNumber, định danh, lỗi chung
+│       ├── common/            ← nền dùng chung: domain (shared kernel Java thuần), id, time, web, security, messaging, revalidation, media, html
 │       ├── catalog/  inventory/  cart/  ordering/  payment/
 │       ├── customer/  staff/  content/  settings/  notification/
-│       ├── audit/  location/
-│       └── platform/          ← cấu hình Spring, bảo mật, web, giới hạn tần suất (không phải module nghiệp vụ)
+│       └── audit/  location/  ← mỗi module chia context con: <module>/<context>/{domain, application, infrastructure}
 ├── frontend/                  ← pnpm workspace
 │   ├── apps/storefront/       ← Next.js, cửa hàng
 │   ├── apps/admin/            ← Next.js, quản trị
@@ -28,9 +27,9 @@
 └── docs/
 ```
 
-**SRS-GEN-01.** Cấu trúc bên trong một module theo SAD mục 6.4: `api`, `domain`, `application/port/in`, `application/port/out`, `application/service`, `adapter/in/*`, `adapter/out/*`. Module chỉ có CRUD đơn giản (`content`, `settings`, `audit`, `location`) được gộp `domain` và `application` nhưng vẫn phải có `api` và `adapter`. Gói gốc của module chỉ có `package-info.java` khai `@ApplicationModule(allowedDependencies)`; `api` và `api.events` là named interface (SRS-DEC-12). Quy ước chi tiết ở [12-quy-uoc-code](12-quy-uoc-code.md).
+**SRS-GEN-01.** Cấu trúc bên trong module theo SAD mục 6.4 ([ADR-015](../02-architecture/adr/ADR-015-cau-truc-module-theo-context.md)): module chia **context con**; mỗi context có `domain/{model, valueobject, event, exception}`, `application/{port/driving, port/driven, service, dto}`, `infrastructure/{restapi, persistence, adapter, mapper, event, scheduler, config}`. Module chỉ có một mảng nghiệp vụ vẫn có một context, không có khuôn rút gọn. Gói gốc của module chỉ có `package-info.java` khai `@ApplicationModule(allowedDependencies)`; `application.port.driving`, `application.dto`, `domain.event` của mỗi context là named interface. Quy ước chi tiết ở [12-quy-uoc-code](12-quy-uoc-code.md).
 
-**SRS-GEN-02.** Gói `platform` được mọi module dùng cho hạ tầng (bảo mật, xử lý lỗi web), nhưng **không được** import gói của module nghiệp vụ nào.
+**SRS-GEN-02.** Gói `common` là nền cho mọi module: `common.domain` (shared kernel Java thuần) và hạ tầng (web, bảo mật, đồng hồ, sự kiện, ảnh, lọc HTML). `common` **không được** import gói của module nghiệp vụ nào.
 
 **SRS-GEN-27. Thư viện backend (Spring Boot 4).** Spring Boot 4 tách auto-config theo từng module, nên phải dùng đúng starter:
 
@@ -38,6 +37,7 @@
 - Flyway: `spring-boot-starter-flyway` + `flyway-database-postgresql`. **Chỉ thêm `flyway-core` thì Flyway không tự chạy.**
 - Spring Session lưu ở Redis: dùng starter Spring Session cho Redis của Boot 4 (tên artifact kiểm khi tạo khung dự án).
 - Spring Modulith qua `spring-modulith-bom`, gồm `starter-core`, `starter-jdbc` (bảng sự kiện), `starter-test`.
+- ShedLock (SRS-GEN-19): `net.javacrumbs.shedlock:shedlock-spring` + `shedlock-provider-jdbc-template`, bảng `common.shedlock`.
 - Test: `spring-boot-starter-test` và test starter riêng cho từng loại test slice (`-webmvc-test`, `-data-jdbc-test`, `-jdbc-test`), `spring-boot-testcontainers`.
 - Kiểm tra kiến trúc: `com.tngtech.archunit:archunit-junit6` (Spring Boot 4 dùng JUnit 6).
 
@@ -138,7 +138,7 @@ Mọi lỗi trả về theo **RFC 9457 Problem Details**, `Content-Type: applica
 
 | Chủ đề | Khách hàng | Quản trị |
 |---|---|---|
-| Tên miền | `shop.local` (demo: tên miền chính) | `admin.shop.local` |
+| Tên miền | Máy dev: `shop.localhost`; demo: tên miền chính | Máy dev: `admin.localhost`; demo: tên miền con `admin.` |
 | Cookie phiên | `SHOP_SESSION` | `ADMIN_SESSION` |
 | Thuộc tính cookie | `HttpOnly; Secure; SameSite=Lax; Path=/` | `HttpOnly; Secure; SameSite=Strict; Path=/` |
 | Lưu phiên | Redis (Spring Session) | Redis (Spring Session), namespace riêng |
@@ -238,7 +238,7 @@ Vượt giới hạn → 429 `RATE_LIMITED`, header `Retry-After` tính bằng g
 
 ## 9. Cấu hình nghiệp vụ
 
-Lưu trong module `settings`, đọc qua `settings.api` (có cache trong bộ nhớ 30 giây, xoá khi có `SettingChanged`).
+Lưu trong module `settings`, module khác đọc qua `SettingQueryUseCase` của `settings.setting` (cache trong bộ nhớ 30 giây ở adapter lưu trữ của `settings`, xoá khi ghi; SRS 12 mục 15).
 
 | Mã | Kiểu | Mặc định | Hợp lệ | Dùng ở |
 |---|---|---|---|---|
@@ -257,17 +257,17 @@ Lưu trong module `settings`, đọc qua `settings.api` (có cache trong bộ nh
 
 ## 10. Sự kiện giữa module
 
-**SRS-GEN-15.** Sự kiện là `record` Java bất biến trong gói `<module>.api.events`, tên ở thì quá khứ (`OrderPlaced`). Mọi sự kiện có:
+**SRS-GEN-15.** Sự kiện là `record` Java bất biến trong gói `<module>.<context>.domain.event`, `implements common.domain.event.DomainEvent`, tên ở thì quá khứ (`OrderPlaced`). Mọi sự kiện có:
 
 | Trường | Ý nghĩa |
 |---|---|
 | `eventId` | UUID v7, dùng để chống xử lý trùng |
 | `occurredAt` | Thời điểm |
-| `actor` | `{ type: CUSTOMER \| STAFF \| SYSTEM \| GATEWAY, id? }`. Sự kiện cho `audit` bắt buộc có |
+| `actor` | `{ type: CUSTOMER \| STAFF \| SYSTEM \| GATEWAY, id? }`. Bắt buộc với mọi sự kiện (`DomainEvent.actor()`, SRS 12 mục 2.5) |
 
-Nếu module nghe nằm **phía được phụ thuộc** (module phát đã phụ thuộc nó), module nghe khai một interface trong `api.events` của mình và sự kiện của module phát `implements` interface đó. Listener nhận interface, không import kiểu của module phát, nên không có vòng phụ thuộc kiểu (SRS-DEC-11). Áp dụng cho `PaymentSucceeded` và `StockStatusChanged`.
+Nếu module nghe nằm **phía được phụ thuộc** (module phát đã phụ thuộc nó), module nghe không được import sự kiện của module phát (vòng phụ thuộc kiểu). Module phát **tự chuyển tiếp**: nghe chính sự kiện của mình rồi gọi use case của module kia (SRS-DEC-11, [SRS 12 mục 10.2](12-quy-uoc-code.md#102-sự-kiện-ngược-chiều-phụ-thuộc-srs-code-31)). Áp dụng cho `PaymentSucceeded` và `StockStatusChanged`.
 
-**SRS-GEN-16.** Phát sự kiện bằng `ApplicationEventPublisher` **bên trong** giao dịch của use case. Người nghe dùng `@ApplicationModuleListener` (chạy bất đồng bộ, sau commit, trong giao dịch riêng).
+**SRS-GEN-16.** Aggregate ghi sự kiện (`registerEvent`), service phát bằng `DomainEventPublisher` (hiện thực bằng `ApplicationEventPublisher`) **bên trong** giao dịch của use case. Người nghe dùng `@ApplicationModuleListener` (chạy bất đồng bộ, sau commit, trong giao dịch riêng), trừ ngoại lệ cùng giao dịch trong một module ở SRS 12 SRS-CODE-21.
 
 **SRS-GEN-17.** Người nghe phải idempotent: chạy lại cùng `eventId` không đổi kết quả. Cách làm: kiểm tra trạng thái trước khi đổi (máy trạng thái), hoặc ràng buộc duy nhất theo `eventId`.
 
@@ -275,11 +275,11 @@ Nếu module nghe nằm **phía được phụ thuộc** (module phát đã ph�
 
 - `spring.modulith.events.republish-outstanding-events-on-restart=false` (mặc định; không bật khi chạy nhiều bản backend).
 - `spring.modulith.events.staleness.published=2m`, `.processing=10m`, `.resubmitted=10m`. Sự kiện kẹt quá thời hạn bị đánh dấu `FAILED`, kể cả sự kiện mất khỏi hàng đợi khi tắt máy. Thêm `spring.task.execution.shutdown.await-termination=true`.
-- Tác vụ `EventRepublisher` (JOB-04) chạy mỗi 1 phút, gọi `FailedEventPublications.resubmit(ResubmissionOptions…withMinAge(2 phút))`. Chỉ gửi lại sự kiện **đã thất bại**, không gửi lại sự kiện đang chờ trong hàng đợi.
+- Tác vụ `EventRepublishJob` (JOB-04) chạy mỗi 1 phút, gọi `FailedEventPublications.resubmit(ResubmissionOptions…withMinAge(2 phút))`. Chỉ gửi lại sự kiện **đã thất bại**, không gửi lại sự kiện đang chờ trong hàng đợi.
 - `spring.modulith.events.resubmission.abandon-after-attempts=10`: sau 10 lần thất bại thì thôi gửi, ghi log `ERROR`, tăng metric `events_stuck_total`, chờ người vận hành xử lý.
-- Sự kiện đã hoàn tất: `spring.modulith.events.completion-mode=ARCHIVE`, tác vụ dọn dẹp xoá bản lưu trữ cũ hơn 7 ngày.
+- Sự kiện đã hoàn tất: `spring.modulith.events.completion-mode=ARCHIVE` (chuyển sang bảng `event_publication_archive`), JOB-08 xoá dòng của bảng archive cũ hơn 7 ngày.
 
-Tên property kiểm lại theo phiên bản Spring Modulith khi tạo khung dự án.
+Đã kiểm với Spring Modulith 2.2: các property trên có trong `spring-modulith-events-core` (`ResubmissionProperties` cho `resubmission.*`, không có trong metadata nên IDE có thể gạch vàng). Modulith **không** tự gửi lại: chỉ JOB-04 gửi lại. Bảng `event_publication`, `event_publication_archive` do Flyway tạo trong schema `common` (`spring.modulith.events.jdbc.schema-initialization.enabled=false`, `spring.modulith.events.jdbc.schema=common`), DDL chép từ `org/springframework/modulith/events/jdbc/schemas/v2/schema-postgresql.sql` và `schema-postgresql-archive.sql` trong jar `spring-modulith-events-jdbc` 2.2. Cấu hình đầy đủ ở `backend/src/main/resources/application.yml`.
 
 ## 11. Tác vụ nền
 
@@ -288,11 +288,13 @@ Tên property kiểm lại theo phiên bản Spring Modulith khi tạo khung d�
 | JOB-01 | Huỷ đơn quá hạn thanh toán | ordering | Mỗi 20 giây | `FOR UPDATE SKIP LOCKED` theo dòng |
 | JOB-02 | Đối soát thanh toán `PENDING`, `EXPIRED` | payment | Mỗi 2 phút | `FOR UPDATE SKIP LOCKED` |
 | JOB-03 | Gửi yêu cầu hoàn tiền `REFUND_PENDING` | payment | Mỗi 1 phút | `FOR UPDATE SKIP LOCKED` |
-| JOB-04 | Gửi lại sự kiện chưa hoàn tất | platform | Mỗi 1 phút | ShedLock |
+| JOB-04 | Gửi lại sự kiện chưa hoàn tất | common (`common.messaging`) | Mỗi 1 phút | ShedLock |
 | JOB-05 | Xoá giỏ khách vãng lai hết hạn | cart | 03:00 hằng ngày | ShedLock |
 | JOB-06 | Xoá bản ghi idempotency > 24 giờ, token hết hạn | ordering, payment, customer, staff | 03:30 hằng ngày | ShedLock |
+| JOB-07 | Xoá ảnh tải lên chưa gắn > 24 giờ (SRS-GEN-25) | common (`common.media`) | 04:00 hằng ngày | ShedLock |
+| JOB-08 | Xoá sự kiện đã lưu trữ > 7 ngày (SRS-GEN-18) | common (`common.messaging`) | 04:30 hằng ngày | ShedLock |
 
-**SRS-GEN-19.** Tác vụ phải chạy đúng khi có nhiều bản backend cùng chạy. Tác vụ xử lý từng dòng dùng `SKIP LOCKED`; tác vụ dọn dẹp dùng ShedLock (bảng `platform.shedlock`).
+**SRS-GEN-19.** Tác vụ phải chạy đúng khi có nhiều bản backend cùng chạy. Tác vụ xử lý từng dòng dùng `SKIP LOCKED`; tác vụ dọn dẹp dùng ShedLock (bảng `common.shedlock`).
 
 ## 12. Log và quan sát (tối thiểu cho MVP)
 
@@ -314,18 +316,24 @@ Nginx đặt cho mọi response HTML, **kể cả trang lỗi**: mỗi dòng dù
 | `Referrer-Policy` | `strict-origin-when-cross-origin` |
 | `Permissions-Policy` | `camera=(), microphone=(), geolocation=()` |
 
-## 14. Ảnh tải lên và lọc HTML
+## 14. Ảnh tải lên, lọc HTML, làm mới cache Storefront
 
-**SRS-GEN-25.** Tải ảnh là năng lực hạ tầng dùng chung, nằm ở `platform.media` (không phải module nghiệp vụ):
+**SRS-GEN-25.** Tải ảnh là năng lực hạ tầng dùng chung, nằm ở `common.media` (không phải module nghiệp vụ):
 
-- `POST /api/admin/v1/uploads/images` (phiên quản trị có `CATALOG_MANAGE` hoặc `CONTENT_MANAGE`): kiểm tra và xử lý ảnh theo 02-catalog SRS-CAT-17, ghi bảng `platform.media_upload (id, storage_key, width, height, attached_at, created_at)`, trả `uploadId`.
-- Module nghiệp vụ (catalog, content) gọi `MediaStore.attach(uploadId)` trong giao dịch lưu dữ liệu của mình. `platform` định nghĩa interface, module chỉ import `platform`.
-- JOB-06 xoá ảnh có `attached_at IS NULL` cũ hơn 24 giờ.
+- `POST /api/admin/v1/uploads/images` (phiên quản trị có `CATALOG_MANAGE` hoặc `CONTENT_MANAGE`): kiểm tra và xử lý ảnh theo 02-catalog SRS-CAT-17, ghi bảng `common.media_upload (id, storage_key, width, height, attached_at, created_at)`, trả `uploadId`.
+- Module nghiệp vụ (catalog, content) gọi `MediaStore.attach(uploadId)` trong giao dịch lưu dữ liệu của mình, từ `infrastructure.adapter` (qua port `driven` của context). `common.media` định nghĩa interface và hiện thực.
+- JOB-07 xoá ảnh có `attached_at IS NULL` cũ hơn 24 giờ.
 
-**SRS-GEN-26.** Lọc HTML (mô tả sản phẩm, trang tĩnh) dùng chung `platform.html.HtmlSanitizer` với chính sách ở 08-quan-tri SRS-ADM-12, để catalog không phụ thuộc content.
+**SRS-GEN-26.** Lọc HTML (mô tả sản phẩm, trang tĩnh) dùng chung `common.html.HtmlSanitizer` với chính sách ở 08-quan-tri SRS-ADM-12, để catalog không phụ thuộc content.
+
+**SRS-GEN-30.** Làm mới cache Storefront (10-frontend SRS-FE-05) là năng lực hạ tầng dùng chung:
+
+- `common.domain.event.CacheTagsChanged` là interface `Set<String> cacheTags()`. Sự kiện nào làm trang Storefront cũ thì `implements` nó (VD `CategoryChanged`, `ProductChanged`, `BannerChanged`).
+- `common.revalidation` nghe `CacheTagsChanged` bằng `@ApplicationModuleListener` (sau commit, có gửi lại) và gọi `POST /internal/revalidate` của Storefront. Lỗi mạng thì ném lỗi để được gửi lại (SRS-GEN-18).
+- Nhờ vậy `common` chỉ biết interface của chính nó, không phụ thuộc module nghiệp vụ (SRS-GEN-02), và không context nào phải dùng sự kiện của context khác để báo làm mới cache.
 
 ## 15. Migration
 
-**SRS-GEN-23.** Flyway, mỗi module một thư mục `db/migration/<module>`, tên file `V<yyyyMMddHHmm>__<mô_tả>.sql`. Migration đã chạy không được sửa.
+**SRS-GEN-23.** Flyway, mỗi module một thư mục `db/migration/<module>`, tên file `V<yyyyMMddHHmm>__<mô_tả>.sql`. Migration đã chạy không được sửa. Mỗi module một schema database cùng tên module. Migration đầu tiên của mỗi module tạo schema của nó (`CREATE SCHEMA IF NOT EXISTS <module>`). Riêng schema `common` do Flyway tự tạo (`spring.flyway.default-schema=common`, `create-schemas` mặc định `true`) và chứa bảng lịch sử Flyway, `event_publication`, `event_publication_archive`, `shedlock` (DDL của ShedLock cho PostgreSQL), `media_upload` (thêm khi làm lát ảnh). (Toàn bộ migration đã được xoá ngày 27/11/2026 để làm lại cùng code. Migration cũ đã chạy trên volume Docker local và CI, nên lần làm lại **không dùng lại số phiên bản cũ** (`202611271445`, `202611271800`, …): mọi migration mới có thời điểm sau ngày xoá, và trước khi chạy bản mới phải xoá volume database local (`docker compose down -v`, người dùng tự chạy). Luật "không sửa" áp từ migration đầu tiên của lần làm lại.)
 
-**SRS-GEN-24.** Ứng dụng dùng role database `app` có quyền trên schema của mọi module, **trừ** `audit` chỉ có `INSERT`, `SELECT` (RULE-ADM-04). Migration chạy bằng role `migrator` riêng.
+**SRS-GEN-24.** Ứng dụng dùng role database `app` có quyền trên schema của mọi module, **trừ** `audit` chỉ có `INSERT`, `SELECT` (RULE-ADM-04). Migration chạy bằng role `migrator` riêng. **MVP trên máy dev** dùng chung một user (`DB_USER` trong `infra/.env`) cho cả hai việc; tách role khi chuẩn bị bản demo, lúc đó thêm `spring.flyway.user`, `spring.flyway.password` và migration `GRANT`.
