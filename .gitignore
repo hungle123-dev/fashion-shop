@@ -15,7 +15,7 @@ replay_pid*.log
 # Node / Next.js
 node_modules/
 .next/
-out/
+/frontend/apps/*/out/
 *.tsbuildinfo
 .pnpm-store/
 
