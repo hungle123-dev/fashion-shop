@@ -25,13 +25,13 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description Không trả phiên bản database hay số migration (SRS-GEN-04) */
         Status: {
-            /** @example UP */
+            /**
+             * @description UP khi backend chạy và đọc được database
+             * @example UP
+             */
             status: string;
-            /** @example PostgreSQL 18.1 */
-            database: string;
-            /** @description Số migration Flyway đã chạy */
-            migrations: number;
             /** Format: date-time */
             time: string;
         };

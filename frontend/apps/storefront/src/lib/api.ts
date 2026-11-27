@@ -5,7 +5,10 @@ import "server-only";
 const API_INTERNAL_URL = process.env.API_INTERNAL_URL ?? "http://localhost:8080";
 
 export async function apiGet<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${API_INTERNAL_URL}${path}`, { ...init, headers: { Accept: "application/json" } });
+  // Gộp header của nơi gọi (ví dụ cookie khi render trang cần đăng nhập), không ghi đè mất
+  const headers = new Headers(init?.headers);
+  headers.set("Accept", "application/json");
+  const res = await fetch(`${API_INTERNAL_URL}${path}`, { ...init, headers });
   if (!res.ok) {
     throw new Error(`API ${path} trả ${res.status}`);
   }

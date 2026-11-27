@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fashionshop.TestcontainersConfiguration;
 import com.fashionshop.settings.api.SettingsApi;
-import com.fashionshop.shared.DomainException;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Import;
 import org.springframework.modulith.test.ApplicationModuleTest;
@@ -28,7 +27,7 @@ class SettingsModuleIT {
     }
 
     @Test
-    void ma_khong_ton_tai_bao_not_found() {
-        assertThatThrownBy(() -> settings.longValue("CFG-KHONG-CO")).isInstanceOf(DomainException.class);
+    void ma_khong_ton_tai_la_loi_lap_trinh() {
+        assertThatThrownBy(() -> settings.longValue("CFG-KHONG-CO")).isInstanceOf(IllegalArgumentException.class);
     }
 }

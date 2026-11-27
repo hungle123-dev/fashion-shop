@@ -10,7 +10,6 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfException;
-import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -22,11 +21,12 @@ class SecurityConfig {
 
     @Bean
     SecurityFilterChain api(HttpSecurity http, JsonMapper json) throws Exception {
+        // Cookie XSRF-TOKEN để JavaScript đọc được (không HttpOnly), gửi lại qua header X-XSRF-TOKEN
         CookieCsrfTokenRepository csrfRepository = CookieCsrfTokenRepository.withHttpOnlyFalse();
         csrfRepository.setCookieCustomizer(c -> c.path("/").sameSite("Lax"));
-        http.csrf(csrf -> csrf.csrfTokenRepository(csrfRepository)
-                        .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler())
-                        .ignoringRequestMatchers("/api/webhooks/**"))
+        // spa(): token được nạp ở mọi request nên cookie luôn có. Thiếu nó, từ Spring Security 6 token nạp lười và
+        // frontend JavaScript không bao giờ nhận được cookie (mọi POST bị 403). Repository đặt sau để giữ SameSite.
+        http.csrf(csrf -> csrf.spa().csrfTokenRepository(csrfRepository).ignoringRequestMatchers("/api/webhooks/**"))
                 .authorizeHttpRequests(auth -> auth.requestMatchers(HttpMethod.GET, "/api/v1/status")
                         .permitAll()
                         .requestMatchers("/actuator/health/**", "/error")

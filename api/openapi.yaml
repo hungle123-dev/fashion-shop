@@ -23,18 +23,14 @@ paths:
 components:
   schemas:
     Status:
+      description: Không trả phiên bản database hay số migration (SRS-GEN-04)
       type: object
-      required: [status, database, migrations, time]
+      required: [status, time]
       properties:
         status:
           type: string
           example: UP
-        database:
-          type: string
-          example: PostgreSQL 18.1
-        migrations:
-          type: integer
-          description: Số migration Flyway đã chạy
+          description: UP khi backend chạy và đọc được database
         time:
           type: string
           format: date-time

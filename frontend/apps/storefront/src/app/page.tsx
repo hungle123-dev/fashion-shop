@@ -3,7 +3,7 @@ import { StatusBadge } from "@shop/ui";
 import { connection } from "next/server";
 import { apiGet } from "@/lib/api";
 
-// Trang của walking skeleton: render phía máy chủ, gọi backend, backend đọc PostgreSQL.
+// Trang của walking skeleton: render phía máy chủ, gọi backend, backend đọc PostgreSQL ("UP" nghĩa là đọc được).
 // connection() buộc render lúc có request, không gọi API lúc `next build` (SRS-FE-25).
 export default async function HomePage() {
   await connection();
@@ -25,10 +25,6 @@ export default async function HomePage() {
           <dd>
             <StatusBadge ok={status.status === "UP"} label={status.status} />
           </dd>
-          <dt>Database</dt>
-          <dd>{status.database}</dd>
-          <dt>Migration đã chạy</dt>
-          <dd>{status.migrations}</dd>
           <dt>Giờ máy chủ (UTC)</dt>
           <dd>{status.time}</dd>
         </dl>

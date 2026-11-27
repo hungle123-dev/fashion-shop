@@ -102,6 +102,10 @@ Mọi lỗi trả về theo **RFC 9457 Problem Details**, `Content-Type: applica
 | `CSRF_INVALID` | 403 | Thiếu hoặc sai token CSRF |
 | `FORBIDDEN` | 403 | Không có quyền |
 | `NOT_FOUND` | 404 | Không có, hoặc không được phép biết là có (US-28 #4) |
+| `METHOD_NOT_ALLOWED` | 405 | Gọi sai phương thức HTTP. Có header `Allow` |
+| `NOT_ACCEPTABLE` | 406 | Header `Accept` đòi định dạng API không trả được |
+| `PAYLOAD_TOO_LARGE` | 413 | Body hoặc tệp tải lên vượt giới hạn (SRS-GEN-28) |
+| `UNSUPPORTED_MEDIA_TYPE` | 415 | `Content-Type` của request không được hỗ trợ |
 | `INVALID_STATE_TRANSITION` | 409 | Đối tượng không ở trạng thái cho phép thao tác (US-23 #4) |
 | `INSUFFICIENT_STOCK` | 409 | Không đủ hàng khi đặt |
 | `PRICE_CHANGED` | 409 | Tổng tiền khác với số khách đang xem (RULE-CHK-07). Response có tổng mới |

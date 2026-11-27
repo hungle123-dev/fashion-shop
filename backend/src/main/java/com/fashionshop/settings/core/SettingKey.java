@@ -1,7 +1,5 @@
 package com.fashionshop.settings.core;
 
-import com.fashionshop.shared.DomainException;
-import com.fashionshop.shared.ErrorCode;
 import java.util.Arrays;
 
 /** Định nghĩa CFG- theo SRS 01 mục 9: mã, kiểu, mặc định, khoảng hợp lệ. */
@@ -36,11 +34,15 @@ public enum SettingKey {
         this.max = max;
     }
 
+    /**
+     * Mã do code của module khác truyền vào, không phải do người dùng nhập: sai mã là lỗi lập trình, nên ném
+     * {@link IllegalArgumentException} (thành 500 kèm log), không trả 404 cho khách.
+     */
     public static SettingKey fromCode(String code) {
         return Arrays.stream(values())
                 .filter(k -> k.code.equals(code))
                 .findFirst()
-                .orElseThrow(() -> new DomainException(ErrorCode.NOT_FOUND, "Không có cấu hình " + code));
+                .orElseThrow(() -> new IllegalArgumentException("Không có cấu hình " + code));
     }
 
     public String code() {
