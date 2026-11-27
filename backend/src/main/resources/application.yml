@@ -1,6 +1,10 @@
 spring:
   application:
     name: fashion-shop
+  autoconfigure:
+    # Không có đăng nhập nào dùng user trong bộ nhớ (httpBasic, formLogin đã tắt). Bỏ auto-config này để Spring không
+    # tạo user mặc định và không in mật khẩu sinh ra vào log. Đăng nhập thật thêm ở lát customer, staff.
+    exclude: org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration
   threads:
     virtual:
       enabled: true
