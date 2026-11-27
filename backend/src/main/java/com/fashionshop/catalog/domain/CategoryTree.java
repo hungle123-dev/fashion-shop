@@ -5,7 +5,9 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 /**
  * Cây danh mục đang hiển thị. Danh mục ẩn bị bỏ cùng toàn bộ con cháu (SRS-CAT-07, US-01 #3). Anh em sắp theo
@@ -40,6 +42,41 @@ public record CategoryTree(List<Node> roots) {
             }
         }
         return new CategoryTree(toNodes(roots, childrenByParent));
+    }
+
+    /**
+     * Chuỗi nút từ gốc đến danh mục có path này, dùng làm breadcrumb. Rỗng nếu không có, hoặc danh mục hay một tổ
+     * tiên đang ẩn (SRS-CAT-07, US-01 #3): nút ẩn không có trong cây nên tự nhiên không tìm thấy.
+     */
+    public Optional<List<Node>> trailTo(String path) {
+        List<Node> trail = new ArrayList<>();
+        List<Node> level = roots;
+        String prefix = "";
+        for (String slug : path.split("/")) {
+            String expected = prefix.isEmpty() ? slug : prefix + "/" + slug;
+            Optional<Node> match =
+                    level.stream().filter(node -> node.path().equals(expected)).findFirst();
+            if (match.isEmpty()) {
+                return Optional.empty();
+            }
+            trail.add(match.get());
+            level = match.get().children();
+            prefix = expected;
+        }
+        return Optional.of(List.copyOf(trail));
+    }
+
+    /** Nút đang hiển thị có id này, ở bất kỳ cấp nào. */
+    public Optional<Node> findById(UUID id) {
+        return roots.stream()
+                .flatMap(CategoryTree::flatten)
+                .filter(node -> node.id().equals(id))
+                .findFirst();
+    }
+
+    /** Nút này và toàn bộ con cháu. */
+    private static Stream<Node> flatten(Node node) {
+        return Stream.concat(Stream.of(node), node.children().stream().flatMap(CategoryTree::flatten));
     }
 
     private static List<Node> toNodes(
