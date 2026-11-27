@@ -2,10 +2,10 @@
 
 | Mục | Nội dung |
 |---|---|
-| Phiên bản | 0.1 (nháp). Mục 1 đã duyệt (SRS-DEC-11, 12); phần còn lại chờ duyệt |
+| Phiên bản | 0.3 (nháp). Đã duyệt CODE-Q1 – Q6 (SRS-DEC-11 – 16) và các quy tắc sinh từ chúng (SRS-CODE-34, 35, ARCH-16, HOOK-01, SCAN-01). Phần còn lại của mục 2 – 15 chờ duyệt |
 | Phạm vi | Backend Java (Spring Boot 4.2, Spring Modulith 2.2). Quy ước frontend viết ở file riêng khi tới chặng frontend |
 | Đầu vào | [SAD](../02-architecture/SAD.md) mục 6.2 – 6.4, [ADR-002](../02-architecture/adr/ADR-002-hexagonal-va-kiem-tra-ranh-gioi.md), [ADR-005](../02-architecture/adr/ADR-005-outbox-chua-dung-broker.md), [ADR-014](../02-architecture/adr/ADR-014-spring-data-jdbc.md), [01-quy-uoc-chung](01-quy-uoc-chung.md), [11-kiem-thu](11-kiem-thu.md) |
-| Cập nhật | 26/11/2026 |
+| Cập nhật | 27/11/2026 |
 
 SAD 6.4 quy định module chia thành tầng nào. File này quy định **viết gì vào tầng nào, đặt tên ra sao, theo khuôn nào**, để hai người code cùng một use case ra cùng một cấu trúc. Phần nào có mã `SRS-CODE-` là bắt buộc. Phần nào kiểm được bằng máy đều có test kiến trúc hoặc công cụ ở [mục 13](#13-kiểm-tra-tự-động).
 
@@ -39,6 +39,26 @@ Viết quy ước này đòi hỏi phải đối chiếu SAD với cách Spring 
 | CODE-Q2 | **Gói `api` mặc định là nội bộ.** Modulith coi **gói gốc** của module là API. Mọi gói con, kể cả `ordering.api`, là nội bộ. `shared`, `platform` cũng bị coi là module, vì là gói con trực tiếp của `com.fashionshop` | Tài liệu Spring Modulith 2.2, mục "Named Interfaces": "an application module's base package is considered the API package and thus is the only package to allow incoming dependencies from other modules" | Đánh dấu `@NamedInterface` cho `api` và `api.events`, khai báo phụ thuộc theo cú pháp `"module :: tên"`. `shared` là **một gói phẳng** (không có gói con). `platform` lộ ra từng gói con bằng named interface. Chi tiết ở [mục 3.2](#32-khai-báo-modulith-srs-code-04--06) | SAD 6.4 (ghi chú), SRS-GEN-01 |
 
 **Đã duyệt 26/11/2026:** CODE-Q1 thành `SRS-DEC-11`, CODE-Q2 thành `SRS-DEC-12` trong [README](README.md). Đã sửa SAD 0.5 (mục 6.2, 6.3, 6.4), 01 (SRS-GEN-01, 15), 02 (SRS-CAT-10, mục 8), 03 (SRS-INV-06), 05 (SRS-ORD-16), 06 (chỗ phát `PaymentSucceeded`, mục 11), 11 (ARCH-01).
+
+### Bổ sung 27/11/2026: học từ một dự án thực tế
+
+Đối chiếu với một dự án Spring Boot đang chạy production, dùng cùng kiến trúc DDD + Hexagonal + Clean Architecture (dự án của công ty, không ghi tên). Có hai điểm dự án đó làm tốt và quy ước này chưa có. Có thêm hai điểm dự án đó gặp sự cố, quy ước này nên chặn trước. Cả bốn điểm đã được duyệt, xem đoạn ngay sau bảng.
+
+Một quy tắc của dự án đó đã có sẵn ở đây nên không tách thành điểm riêng: "module khác chỉ được nghe domain event, không đụng model". Quy tắc này đã được ARCH-01 bảo đảm, vì `api` và `api.events` chỉ chứa interface và record sự kiện (SRS-DEC-12).
+
+| ID | Vấn đề | Bằng chứng | Đề xuất | Phải sửa thêm |
+|---|---|---|---|---|
+| CODE-Q3 | **Annotation có thể nằm sai tầng.** ARCH-15 kiểm tên class theo gói, nhưng không kiểm annotation. Một class gắn `@RestController` hay `@Scheduled` mà tên không theo hậu tố, đặt trong `application.service`, vẫn lọt | Dự án tham khảo có test "`@RestController` chỉ nằm trong gói `restapi`" | **[ĐỀ XUẤT]** Thêm ARCH-16: `@RestController`, `@Controller` chỉ trong `..adapter.in.web..`; `@ApplicationModuleListener`, `@EventListener` chỉ trong `..adapter.in.event..`; `@Scheduled` chỉ trong `..adapter.in.scheduler..` | Mục 13, [11-kiem-thu](11-kiem-thu.md) mục 2 |
+| CODE-Q4 | **Chưa có quy tắc đặt tên bên trong thân code.** SRS-CODE-07 đến 09 mới nói tên class, phương thức domain và test. Chưa nói tên biến và hàm phụ | Dự án tham khảo ghi rõ quy tắc này, sau khi người review chê các tên như `round2`, `yesNo` | **[ĐỀ XUẤT]** Thêm SRS-CODE-34 vào mục 4. (1) Đặt tên theo ý nghĩa nghiệp vụ, không theo cách cài đặt: `roundToTwoDecimals`, không `round2`. (2) Hàm trả `boolean` bắt đầu bằng `is`, `has`, `can`, `should`. (3) Số đo mà kiểu không nói được đơn vị thì ghi đơn vị vào tên: `timeoutSeconds`, `weightGrams`. Tiền đã có `Money` nên không cần. (4) Không dùng `data`, `obj`, `tmp`, `val`, `res`, `flag`, `list1`. Tên một chữ chỉ dùng trong lambda ngắn. (5) Đổi tên phải đổi trọn: nơi gọi, test (cả `@DisplayName`), Javadoc, comment và mã trong tài liệu SRS. Tìm lại tên cũ trước khi xong | Mục 4 |
+| CODE-Q5 | **Lỗi định dạng và secret lộ chỉ bị bắt ở CI.** Đến lúc CI báo thì secret đã nằm trong lịch sử git, phải xoá bằng cách viết lại lịch sử và đổi khoá | Dự án tham khảo chạy git hook: pre-commit quét secret và kiểm định dạng; pre-push compile và chạy unit test. CI chạy lại đúng các kiểm tra đó | **[ĐỀ XUẤT]** Dùng lefthook (một file nhị phân, không phụ thuộc Node hay Java, hợp với repo có cả backend và hai ứng dụng Next.js). Pre-commit: `gitleaks` quét phần đã stage, Spotless trên file Java đã đổi. Pre-push: `./mvnw test` (chỉ Surefire, không container, vài giây theo SRS-CODE-33). CI chạy lại cả hai vì hook có thể bị bỏ qua bằng `--no-verify`. Thêm SCAN-01: `gitleaks` quét toàn repo trong CI | Mục 13, [11-kiem-thu](11-kiem-thu.md) |
+| CODE-Q6 | **Dựng module bằng tay dễ lệch khuôn.** Có 12 module, mỗi module có chừng 15 gói, kèm các `package-info` bắt buộc ở mục 3.2. Thiếu một named interface thì đến lúc chạy `verify()` mới biết | Dự án tham khảo có lệnh dựng khung module, nhưng các module cũ vẫn mỗi module một kiểu. Ví dụ: đăng ký bean bằng `@Service` ở module này, bằng class cấu hình ở module khác | **[ĐỀ XUẤT]** Viết script `scripts/new-module` sinh khung theo mục 2.1 (module đầy đủ) hoặc mục 15 (module CRUD), kèm `package-info` và một module test rỗng. Viết ở walking skeleton, dùng cho mọi module sau đó. Một cách đăng ký bean duy nhất: `@Service` / `@Component` trên class package-private (ARCH-11) | Mục 2, mục 15 |
+
+**Đã duyệt 27/11/2026:** CODE-Q3 – Q6 thành `SRS-DEC-13` – `16` trong [README](README.md). Đã đưa vào các chỗ sau:
+- mục 2: SRS-CODE-35;
+- mục 4: SRS-CODE-34;
+- mục 11: dòng "Bean";
+- mục 13: ARCH-16, HOOK-01, SCAN-01;
+- [11-kiem-thu](11-kiem-thu.md): ARCH-16 và dòng kiểm tra trước khi commit.
 
 ---
 
@@ -114,6 +134,14 @@ com/fashionshop/ordering/
 **SRS-CODE-02.** Không tạo gói ngoài danh sách trên (`util`, `helper`, `common`, `config` trong module). Cấu hình riêng của một adapter (VD thuộc tính VNPay) đặt cạnh adapter đó.
 
 **SRS-CODE-03.** Module chỉ thêm gói khi dùng tới: module không có tác vụ hẹn giờ thì không có `adapter/in/scheduler`.
+
+**SRS-CODE-35.** Module mới dựng bằng `scripts/new-module <tên> [--crud]`, không dựng tay (SRS-DEC-16). Script sinh các phần sau:
+- cây gói theo mục 2.1, hoặc theo mục 15 khi có `--crud`;
+- các `package-info.java` bắt buộc ở mục 3.2 (`@ApplicationModule`, `@NamedInterface`, `@NullMarked`);
+- thư mục migration của module;
+- một test module rỗng `<Module>ModuleIT`.
+
+Script được viết ở walking skeleton. Khi khuôn ở mục 2 hoặc mục 15 đổi, phải sửa script trong cùng commit.
 
 ---
 
@@ -195,6 +223,17 @@ Cú pháp theo tài liệu Spring Modulith 2.2: `"m :: ten"` cho một named int
 | Test khác | `<hành_vi>_khi_<điều_kiện>` | `tu_choi_huy_khi_ly_do_OTHER_thieu_ghi_chu` |
 | Nhánh | `feat/<module>-<việc>`, `fix/…`, `docs/…`, `chore/…` | `feat/ordering-khach-huy-don` |
 | Commit | Conventional Commits, phạm vi là module, cuối dòng ghi mã | `feat(ordering): khách huỷ đơn (US-23, SRS-ORD-14)` |
+
+**SRS-CODE-34.** Tên trong thân code (SRS-DEC-14). Đọc tên là hiểu hàm làm gì, không cần đọc thân hàm.
+
+| Quy tắc | Đúng | Sai |
+|---|---|---|
+| Đặt theo ý nghĩa nghiệp vụ, không theo cách cài đặt | `roundToTwoDecimals`, `isWithinPaymentDeadline` | `round2`, `check1` |
+| Hàm là động từ + đối tượng. Hàm trả `boolean` bắt đầu bằng `is`, `has`, `can`, `should` | `calculateShippingFee`, `hasEnoughStock`, `canBeCancelledByCustomer` | `shippingFee()` cho phép tính tốn công, `stockOk` |
+| Biến và trường là danh từ nói rõ nội dung. Số đo mà kiểu không nói được đơn vị thì ghi đơn vị vào tên. `Money`, `Duration`, `Instant` đã mang đơn vị nên không cần | `timeoutSeconds`, `weightGrams`, `reservedQuantity` | `timeout`, `weight`, `qty2` |
+| Không dùng tên chung chung. Tên một chữ chỉ dùng trong lambda ngắn | `pendingPayments`, `order -> order.id()` | `data`, `obj`, `tmp`, `val`, `res`, `flag`, `list1` |
+| Không viết tắt, trừ từ đã có trong glossary BRD hoặc đã thông dụng | `quantity`, `COD`, `SKU`, `URL` | `qty`, `ord`, `pmt` |
+| Đổi tên phải đổi trọn: nơi gọi, test (cả `@DisplayName`), Javadoc, comment, mã trong tài liệu SRS. Tìm lại tên cũ trước khi commit | | |
 
 ---
 
@@ -394,7 +433,7 @@ class PaymentEventListener {
 | Lombok, MapStruct | **Không dùng.** Record thay getter/constructor; mapper viết tay dễ đọc, dễ debug, không sinh code ngầm |
 | Inject | Chỉ qua constructor, trường `private final`. Không `@Autowired` trên trường (ARCH-09) |
 | Phạm vi truy cập | Class trong `service` và `adapter` để **package-private**; `public` chỉ cho `api`, `domain`, `port.in`, `port.out` (các gói khác cần thấy) (ARCH-11) |
-| Bean | `@Service` cho service, `@RestController`, `@Component` cho adapter. Không `@Repository` (chỉ dùng để dịch lỗi của JPA, ở đây không cần) |
+| Bean | `@Service` cho service, `@RestController`, `@Component` cho adapter. Không `@Repository` (chỉ dùng để dịch lỗi của JPA, ở đây không cần). **Một cách duy nhất** (SRS-DEC-16): không đăng ký service hay adapter bằng phương thức `@Bean` trong class `@Configuration`. `@Bean` chỉ dùng cho đối tượng của thư viện, ví dụ `Clock`, `RestClient` |
 | Null | Mỗi gói có `@NullMarked` (JSpecify) trong `package-info.java`: mặc định không null, chỗ có thể null đánh `@Nullable`. Tìm một thứ có thể không có thì trả `Optional`; không dùng `Optional` làm tham số hay trường |
 | Thời gian | Inject `java.time.Clock` (bean ở `platform`), lấy `Instant` rồi truyền vào domain. Không `LocalDateTime` cho thời điểm; ngày theo giờ Việt Nam tính bằng `ZoneId.of("Asia/Ho_Chi_Minh")` (SRS-GEN §8) |
 | Tiền | `shared.Money`, không dùng `long` trần trong domain, không dùng `double` ở bất kỳ đâu |
@@ -441,7 +480,10 @@ Bổ sung vào [11-kiem-thu mục 2](11-kiem-thu.md#2-test-kiến-trúc) khi duy
 | ARCH-13 | `..adapter.in.web..` không phụ thuộc `..application.port.out..` | ArchUnit |
 | ARCH-14 | Gói gốc module chỉ chứa `package-info` | ArchUnit |
 | ARCH-15 | Tên class đúng hậu tố theo gói (SRS-CODE-07) | ArchUnit |
+| ARCH-16 | `@RestController`, `@Controller` chỉ có ở `..adapter.in.web..`. `@ApplicationModuleListener`, `@EventListener`, `@TransactionalEventListener` chỉ có ở `..adapter.in.event..`. `@Scheduled` chỉ có ở `..adapter.in.scheduler..` (SRS-DEC-13). **Đã duyệt, đã thêm vào 11-kiem-thu** | ArchUnit |
 | FMT-01 | Định dạng code | Spotless `check` |
+| HOOK-01 | Git hook bằng lefthook (`lefthook.yml` ở gốc repo, SRS-DEC-15). Pre-commit: `gitleaks` quét phần đã stage, Spotless kiểm file Java đã đổi. Pre-push: `./mvnw test` (Surefire, không container). Không dùng `--no-verify` | lefthook |
+| SCAN-01 | `gitleaks` quét toàn repo trong CI, chạy lại cả FMT-01 vì hook có thể bị bỏ qua (SRS-DEC-15) | gitleaks |
 | BLD-01 | Java ≥ 25, Maven ≥ 3.9, không phụ thuộc trùng phiên bản | Maven Enforcer |
 
 ---
