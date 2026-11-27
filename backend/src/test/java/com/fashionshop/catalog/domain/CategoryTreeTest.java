@@ -2,7 +2,6 @@ package com.fashionshop.catalog.domain;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.fashionshop.catalog.domain.CategoryTree.Entry;
 import com.fashionshop.catalog.domain.CategoryTree.Node;
 import java.util.List;
 import java.util.UUID;
@@ -20,9 +19,9 @@ class CategoryTreeTest {
     void dung_cay_tu_danh_sach_phang() {
         // Con đứng TRƯỚC cha trong danh sách: kết quả không được phụ thuộc thứ tự đầu vào
         List<Node> tree = CategoryTree.build(List.of(
-                entry(giay, nam, "Giày", "nam/giay", 0, true),
-                entry(nam, null, "Nam", "nam", 1, true),
-                entry(nu, null, "Nữ", "nu", 2, true)));
+                outline(giay, nam, "Giày", "nam/giay", 0, true),
+                outline(nam, null, "Nam", "nam", 1, true),
+                outline(nu, null, "Nữ", "nu", 2, true)));
 
         assertThat(tree).extracting(Node::name).containsExactly("Nam", "Nữ");
         assertThat(tree.get(0).children()).extracting(Node::path).containsExactly("nam/giay");
@@ -33,10 +32,10 @@ class CategoryTreeTest {
     void bo_danh_muc_an_va_ca_nhanh_con_chau() {
         // SRS-CAT-07: danh mục có tổ tiên bị ẩn cũng không hiện, dù bản thân visible = true
         List<Node> tree = CategoryTree.build(List.of(
-                entry(nam, null, "Nam", "nam", 0, false),
-                entry(giay, nam, "Giày", "nam/giay", 0, true),
-                entry(chayBo, giay, "Chạy bộ", "nam/giay/chay-bo", 0, true),
-                entry(nu, null, "Nữ", "nu", 1, true)));
+                outline(nam, null, "Nam", "nam", 0, false),
+                outline(giay, nam, "Giày", "nam/giay", 0, true),
+                outline(chayBo, giay, "Chạy bộ", "nam/giay/chay-bo", 0, true),
+                outline(nu, null, "Nữ", "nu", 1, true)));
 
         assertThat(tree).extracting(Node::name).containsExactly("Nữ");
     }
@@ -44,9 +43,9 @@ class CategoryTreeTest {
     @Test
     void sap_xep_anh_em_theo_sort_order_roi_theo_ten() {
         List<Node> tree = CategoryTree.build(List.of(
-                entry(nu, null, "Nữ", "nu", 2, true),
-                entry(giay, null, "Giày", "giay", 1, true),
-                entry(nam, null, "Nam", "nam", 1, true)));
+                outline(nu, null, "Nữ", "nu", 2, true),
+                outline(giay, null, "Giày", "giay", 1, true),
+                outline(nam, null, "Nam", "nam", 1, true)));
 
         assertThat(tree).extracting(Node::name).containsExactly("Giày", "Nam", "Nữ");
     }
@@ -56,8 +55,8 @@ class CategoryTreeTest {
         assertThat(CategoryTree.build(List.of())).isEmpty();
     }
 
-    private static Entry entry(
+    private static CategoryOutline outline(
             UUID id, @Nullable UUID parentId, String name, String path, int sortOrder, boolean visible) {
-        return new Entry(id, parentId, name, path, sortOrder, visible);
+        return new CategoryOutline(id, parentId, name, path, sortOrder, visible);
     }
 }

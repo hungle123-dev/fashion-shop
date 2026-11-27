@@ -6,56 +6,53 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import org.jspecify.annotations.Nullable;
 
 /**
  * Dựng cây danh mục hiển thị từ danh sách phẳng. Danh mục ẩn bị bỏ cùng toàn bộ con cháu (SRS-CAT-07, US-01 #3).
  * Anh em sắp theo sort_order, rồi theo tên để thứ tự ổn định.
  */
 public final class CategoryTree {
-    /** Một danh mục ở dạng phẳng, như đọc từ kho lưu trữ. */
-    public record Entry(UUID id, @Nullable UUID parentId, String name, String path, int sortOrder, boolean visible) {}
 
     /** Một nút của cây kết quả. Thứ tự đã thể hiện qua vị trí trong danh sách; mọi nút đều đang hiển thị. */
     public record Node(UUID id, String name, String path, List<Node> children) {}
 
-    private static final Comparator<Entry> SIBLING_COMPARATOR =
-            Comparator.comparingInt(Entry::sortOrder).thenComparing(Entry::name);
+    private static final Comparator<CategoryOutline> SIBLING_ORDER =
+            Comparator.comparingInt(CategoryOutline::sortOrder).thenComparing(CategoryOutline::name);
 
     private CategoryTree() {}
 
     /**
      * Xây dựng cây danh mục từ danh sách phẳng.
      *
-     * @param entries danh sách phẳng, có thể không sắp xếp
-     * @return danh sách các nút gốc (không có cha)
+     * @param outlines danh sách phẳng, thứ tự bất kỳ, có thể gồm cả danh mục ẩn
+     * @return các nút gốc đang hiển thị, mỗi nút kèm cây con
      */
-    public static List<Node> build(List<Entry> entries) {
-        List<Entry> roots = new ArrayList<>();
-        Map<UUID, List<Entry>> childrenByParent = new HashMap<>();
-
-        for (Entry entry : entries) {
-            UUID parentId = entry.parentId();
+    public static List<Node> build(List<CategoryOutline> outlines) {
+        List<CategoryOutline> roots = new ArrayList<>();
+        Map<UUID, List<CategoryOutline>> childrenByParent = new HashMap<>();
+        for (CategoryOutline outline : outlines) {
+            UUID parentId = outline.parentId();
             if (parentId == null) {
-                roots.add(entry);
+                roots.add(outline);
             } else {
                 childrenByParent
                         .computeIfAbsent(parentId, k -> new ArrayList<>())
-                        .add(entry);
+                        .add(outline);
             }
         }
         return toNodes(roots, childrenByParent);
     }
 
-    private static List<Node> toNodes(List<Entry> siblings, Map<UUID, List<Entry>> childrenByParent) {
+    private static List<Node> toNodes(
+            List<CategoryOutline> siblings, Map<UUID, List<CategoryOutline>> childrenByParent) {
         return siblings.stream()
-                .filter(Entry::visible)
-                .sorted(SIBLING_COMPARATOR)
-                .map(entry -> new Node(
-                        entry.id(),
-                        entry.name(),
-                        entry.path(),
-                        toNodes(childrenByParent.getOrDefault(entry.id(), List.of()), childrenByParent)))
+                .filter(CategoryOutline::visible)
+                .sorted(SIBLING_ORDER)
+                .map(outline -> new Node(
+                        outline.id(),
+                        outline.name(),
+                        outline.path(),
+                        toNodes(childrenByParent.getOrDefault(outline.id(), List.of()), childrenByParent)))
                 .toList();
     }
 }
