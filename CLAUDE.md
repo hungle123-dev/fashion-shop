@@ -125,4 +125,4 @@ Cách ghi:
 
 - Tài liệu (BRD, SAD, ADR-001..014, SRS 1.0) đã duyệt.
 - Walking skeleton xong, chạy thật end-to-end qua Docker Compose, CI xanh.
-- Đang làm **lát C1 của catalog: cây danh mục** (`GET /api/v1/categories/tree`). Đã có: migration bảng `category`, `CategoryTree` (domain) + unit test. Tiếp theo: port/in, port/out, service → adapter persistence → controller + IT → OpenAPI → menu storefront.
+- Đang làm **lát C1 của catalog: cây danh mục** (`GET /api/v1/categories/tree`). Đã có: migration bảng `category`; domain `CategoryOutline`, `CategoryTree` + unit test; `GetCategoryTreeQuery`, `CategoryReadModel`, `CategoryService` + unit test. Tiếp theo: `JdbcCategoryReadModel` (adapter persistence) → controller + IT → OpenAPI → menu storefront. Cho tới khi có `JdbcCategoryReadModel`, ứng dụng đầy đủ và các IT không khởi động được (thiếu bean `CategoryReadModel`), nên chưa push.
