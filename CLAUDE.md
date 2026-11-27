@@ -125,4 +125,5 @@ Cách ghi:
 
 - Tài liệu (BRD, SAD, ADR-001..014, SRS 1.0) đã duyệt.
 - Walking skeleton xong, chạy thật end-to-end qua Docker Compose, CI xanh.
-- **Lát C1 của catalog (cây danh mục) xong phần code**: migration `category` → domain `CategoryOutline`, `CategoryTree` → `CategoryService` → `JdbcCategoryReadModel` → `GET /api/v1/categories/tree` (khách gọi được) → OpenAPI → menu trong layout storefront (cache tag `category-tree`). `./mvnw verify` xanh, frontend typecheck/build xanh. Còn: chạy thử end-to-end qua Docker Compose, rồi push cả lát. Link `/danh-muc/<path>` trên menu trả 404 cho tới lát C2 (`categories/resolve` + trang danh mục). Chưa có dữ liệu mẫu: thêm danh mục bằng SQL tay cho tới khi có màn quản trị.
+- **Lát C1 của catalog (cây danh mục) xong**: migration `category` → domain `CategoryOutline`, `CategoryTree` → `CategoryService` → `JdbcCategoryReadModel` → `GET /api/v1/categories/tree` (khách gọi được) → OpenAPI → menu trong layout storefront (cache 60 giây + tag `category-tree`). Đã chạy thật qua Docker Compose. Chưa có dữ liệu mẫu: thêm danh mục bằng SQL tay cho tới khi có màn quản trị.
+- Tiếp theo: **lát C2, trang danh mục**: `GET /api/v1/categories/resolve` (SRS-CAT-07: tìm theo path, 308 cho path cũ, 404 khi ẩn, breadcrumb) và trang `/danh-muc/[...path]`. Link danh mục trên menu trả 404 cho tới khi xong C2.
