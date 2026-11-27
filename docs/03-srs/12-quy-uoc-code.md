@@ -231,7 +231,7 @@ common/
 │   └── id/                       IdGenerator
 ├── id/                           UuidV7IdGenerator (hiện thực IdGenerator, bean)
 ├── time/                         TimeConfig: bean Clock UTC
-├── web/                          ProblemDetailsHandler, RequestIdFilter
+├── web/                          ProblemDetailsHandler, RequestIdFilter, ProblemDetailsFactory (dựng body lỗi, handler 401/403 dùng chung)
 │   └── restapi/                  StatusController, StatusResponse
 ├── security/                     SecurityConfig, SessionPrincipal, SessionPrincipalResolver, SessionWriter, xử lý 401/403
 ├── messaging/                    SpringDomainEventPublisher, EventRepublishJob (JOB-04), EventArchiveCleanupJob (JOB-08)
@@ -707,7 +707,7 @@ Cấu hình test dùng chung, ở `src/test/java/com/fashionshop/`:
 | Class | Dùng cho | Nội dung |
 |---|---|---|
 | `TestcontainersConfiguration` | Mọi `…IT` | `public class` (được import từ gói con), `@TestConfiguration(proxyBeanMethods = false)`, bean `PostgreSQLContainer` và Redis có `@ServiceConnection` |
-| `WebSliceTestConfiguration` | `@WebMvcTest` | `public class`, `@Import` `SecurityConfig`, `ProblemDetailsHandler`, `RequestIdFilter`, `Clock` cố định; thêm `SessionPrincipalResolver` khi lát customer hoặc ordering tạo nó |
+| `WebSliceTestConfiguration` | `@WebMvcTest` | `public class`, `@Import` `SecurityConfig`, `ProblemDetailsHandler`, `RequestIdFilter`, `UuidV7IdGenerator` (filter cần), `Clock` cố định (hằng `NOW`); thêm `SessionPrincipalResolver` khi lát customer hoặc ordering tạo nó |
 
 - `@ApplicationModuleTest` mặc định chỉ nạp module đang test. Bean của `common` (`Clock`, `IdGenerator`, `DomainEventPublisher`) cần thiết, nên test module khai `@ApplicationModuleTest(extraIncludes = "common")`; module phụ thuộc module khác dùng thêm `mode = BootstrapMode.DIRECT_DEPENDENCIES`, hoặc thay port gọi module khác bằng `@MockitoBean`. Đã chạy thử với Modulith 2.2: module `OPEN` **không** được nạp tự động, kể cả ở `DIRECT_DEPENDENCIES`, nên luôn khai `extraIncludes = "common"`.
 - IT của adapter dùng `@DataJdbcTest` + `@Import(TestcontainersConfiguration.class, <Adapter>.class)`: slice JDBC không quét `@Component`.

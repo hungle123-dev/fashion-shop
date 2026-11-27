@@ -130,6 +130,6 @@ Cách ghi:
 - Tài liệu đã duyệt: BRD, SAD 0.7, ADR-001..015 (ADR-015 khuôn A1A thay ADR-002), SRS 1.0 cùng SRS 12 bản 2.0 và SRS-DEC-17 (27/11/2026, sau bốn vòng rà soát).
 - **Code backend và toàn bộ migration đã xoá (27/11/2026)** để làm lại từ đầu theo khuôn A1A. Còn giữ `pom.xml`, `mvnw`, `Dockerfile`, `application.yml`; frontend giữ nguyên (menu danh mục gọi `GET /api/v1/categories/tree`). Code cũ xem ở commit `11f9e62` nếu cần tham khảo, không chép lại khuôn cũ.
 - Tiếp theo, sau khi tài liệu được duyệt:
-  1. Walking skeleton theo khuôn mới: `common` (mục 2.4, 2.5 SRS 12), migration schema `common`, test kiến trúc ARCH-01..23, `GET /api/v1/status`.
+  1. ~~Walking skeleton~~ (xong 27/11/2026): `common` (mục 2.4, 2.5 SRS 12), migration `common` (`event_publication`, `event_publication_archive`), test kiến trúc ARCH-01..23, `GET /api/v1/status`.
   2. Lát C1 `catalog.category`: `GET /api/v1/categories/tree`.
   3. Lát C2: `GET /api/v1/categories/resolve` (SRS-CAT-07) và trang `/danh-muc/[...path]`.
