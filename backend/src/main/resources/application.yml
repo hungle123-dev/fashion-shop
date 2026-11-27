@@ -4,8 +4,12 @@ spring:
   threads:
     virtual:
       enabled: true
+  config:
+    import:
+      - optional:file:../infra/.env[.properties]
+      - optional:file:infra/.env[.properties]
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5432/shop}
+    url: ${DB_URL:jdbc:postgresql://localhost:${DB_PORT:5432}/shop}
     username: ${DB_USER:shop}
     password: ${DB_PASSWORD:shop}
   flyway:

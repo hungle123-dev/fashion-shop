@@ -42,7 +42,9 @@ class SecurityConfig {
                                 "Không thể thực hiện thao tác.")))
                 .httpBasic(b -> b.disable())
                 .formLogin(f -> f.disable())
-                .logout(l -> l.disable());
+                .logout(l -> l.disable())
+                .headers(h -> h.httpStrictTransportSecurity(hsts -> hsts.disable())
+                        .contentTypeOptions(nosniff -> nosniff.disable()));
         return http.build();
     }
 
