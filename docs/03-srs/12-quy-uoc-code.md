@@ -300,6 +300,8 @@ Lệnh chứa **kiểu domain đã kiểm** (`OrderNumber`, không phải `Strin
 
 **SRS-CODE-17. Truy vấn đọc** (danh sách, lọc, tìm kiếm, màn quản trị) không nạp aggregate: đi qua `…ReadModel` ở `port.out`, adapter viết SQL bằng `JdbcClient` trả thẳng `…View`. Aggregate dùng cho thao tác **đổi** dữ liệu.
 
+Ngoại lệ: khi kết quả đọc phải áp **luật nghiệp vụ** (ví dụ cây danh mục: danh mục ẩn kéo theo cả nhánh con, SRS-CAT-07), `…ReadModel` trả dữ liệu phẳng bằng kiểu domain đơn giản (record, không phải aggregate), domain áp luật, service đổi sang `…View`. Luật không viết trong SQL vì `adapter.out.persistence` không chứa luật nghiệp vụ (mục 2.2). Ví dụ: `CategoryReadModel.findAllOutlines()` → `CategoryTree.from(…)` → `CategoryNodeView`.
+
 **SRS-CODE-18. Gọi đồng bộ module khác** chạy trong giao dịch của người gọi (propagation mặc định `REQUIRED`). Không dùng `REQUIRES_NEW` qua ranh giới module: giữ hàng phải rollback cùng đơn (SAD 7.1).
 
 ---

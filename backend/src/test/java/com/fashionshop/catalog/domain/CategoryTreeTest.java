@@ -18,10 +18,11 @@ class CategoryTreeTest {
     @Test
     void dung_cay_tu_danh_sach_phang() {
         // Con đứng TRƯỚC cha trong danh sách: kết quả không được phụ thuộc thứ tự đầu vào
-        List<Node> tree = CategoryTree.build(List.of(
-                outline(giay, nam, "Giày", "nam/giay", 0, true),
-                outline(nam, null, "Nam", "nam", 1, true),
-                outline(nu, null, "Nữ", "nu", 2, true)));
+        List<Node> tree = CategoryTree.from(List.of(
+                        outline(giay, nam, "Giày", "nam/giay", 0, true),
+                        outline(nam, null, "Nam", "nam", 1, true),
+                        outline(nu, null, "Nữ", "nu", 2, true)))
+                .roots();
 
         assertThat(tree).extracting(Node::name).containsExactly("Nam", "Nữ");
         assertThat(tree.get(0).children()).extracting(Node::path).containsExactly("nam/giay");
@@ -31,28 +32,30 @@ class CategoryTreeTest {
     @Test
     void bo_danh_muc_an_va_ca_nhanh_con_chau() {
         // SRS-CAT-07: danh mục có tổ tiên bị ẩn cũng không hiện, dù bản thân visible = true
-        List<Node> tree = CategoryTree.build(List.of(
-                outline(nam, null, "Nam", "nam", 0, false),
-                outline(giay, nam, "Giày", "nam/giay", 0, true),
-                outline(chayBo, giay, "Chạy bộ", "nam/giay/chay-bo", 0, true),
-                outline(nu, null, "Nữ", "nu", 1, true)));
+        List<Node> tree = CategoryTree.from(List.of(
+                        outline(nam, null, "Nam", "nam", 0, false),
+                        outline(giay, nam, "Giày", "nam/giay", 0, true),
+                        outline(chayBo, giay, "Chạy bộ", "nam/giay/chay-bo", 0, true),
+                        outline(nu, null, "Nữ", "nu", 1, true)))
+                .roots();
 
         assertThat(tree).extracting(Node::name).containsExactly("Nữ");
     }
 
     @Test
     void sap_xep_anh_em_theo_sort_order_roi_theo_ten() {
-        List<Node> tree = CategoryTree.build(List.of(
-                outline(nu, null, "Nữ", "nu", 2, true),
-                outline(giay, null, "Giày", "giay", 1, true),
-                outline(nam, null, "Nam", "nam", 1, true)));
+        List<Node> tree = CategoryTree.from(List.of(
+                        outline(nu, null, "Nữ", "nu", 2, true),
+                        outline(giay, null, "Giày", "giay", 1, true),
+                        outline(nam, null, "Nam", "nam", 1, true)))
+                .roots();
 
         assertThat(tree).extracting(Node::name).containsExactly("Giày", "Nam", "Nữ");
     }
 
     @Test
     void danh_sach_rong_tra_cay_rong() {
-        assertThat(CategoryTree.build(List.of())).isEmpty();
+        assertThat(CategoryTree.from(List.of()).roots()).isEmpty();
     }
 
     private static CategoryOutline outline(

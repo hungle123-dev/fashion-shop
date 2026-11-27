@@ -8,26 +8,25 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Dựng cây danh mục hiển thị từ danh sách phẳng. Danh mục ẩn bị bỏ cùng toàn bộ con cháu (SRS-CAT-07, US-01 #3).
- * Anh em sắp theo sort_order, rồi theo tên để thứ tự ổn định.
+ * Cây danh mục đang hiển thị. Danh mục ẩn bị bỏ cùng toàn bộ con cháu (SRS-CAT-07, US-01 #3). Anh em sắp theo
+ * sort_order, rồi theo tên để thứ tự ổn định.
+ *
+ * @param roots các nút gốc đang hiển thị, mỗi nút kèm cây con
  */
-public final class CategoryTree {
+public record CategoryTree(List<Node> roots) {
 
-    /** Một nút của cây kết quả. Thứ tự đã thể hiện qua vị trí trong danh sách; mọi nút đều đang hiển thị. */
+    /** Một nút của cây. Thứ tự đã thể hiện qua vị trí trong danh sách; mọi nút đều đang hiển thị. */
     public record Node(UUID id, String name, String path, List<Node> children) {}
 
     private static final Comparator<CategoryOutline> SIBLING_ORDER =
             Comparator.comparingInt(CategoryOutline::sortOrder).thenComparing(CategoryOutline::name);
 
-    private CategoryTree() {}
-
     /**
-     * Xây dựng cây danh mục từ danh sách phẳng.
+     * Dựng cây từ danh sách phẳng.
      *
      * @param outlines danh sách phẳng, thứ tự bất kỳ, có thể gồm cả danh mục ẩn
-     * @return các nút gốc đang hiển thị, mỗi nút kèm cây con
      */
-    public static List<Node> build(List<CategoryOutline> outlines) {
+    public static CategoryTree from(List<CategoryOutline> outlines) {
         List<CategoryOutline> roots = new ArrayList<>();
         Map<UUID, List<CategoryOutline>> childrenByParent = new HashMap<>();
         for (CategoryOutline outline : outlines) {
@@ -40,7 +39,7 @@ public final class CategoryTree {
                         .add(outline);
             }
         }
-        return toNodes(roots, childrenByParent);
+        return new CategoryTree(toNodes(roots, childrenByParent));
     }
 
     private static List<Node> toNodes(

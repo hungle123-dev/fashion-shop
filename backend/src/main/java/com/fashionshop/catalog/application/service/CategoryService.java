@@ -21,7 +21,7 @@ class CategoryService implements GetCategoryTreeQuery {
     @Override
     @Transactional(readOnly = true)
     public List<CategoryNodeView> getCategoryTree() {
-        return CategoryTree.build(categories.findAllOutlines()).stream()
+        return CategoryTree.from(categories.findAllOutlines()).roots().stream()
                 .map(CategoryNodeView::from)
                 .toList();
     }
