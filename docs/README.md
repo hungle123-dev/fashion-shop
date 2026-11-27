@@ -12,7 +12,7 @@ Dự án học: website thương mại điện tử thời trang, trải nghiệ
 |---|---|---|---|
 | 00 Discovery | Xây gì, vì sao, trong giới hạn nào? | [Khảo sát adidas.com.vn](00-discovery/01-khao-sat-adidas-vn.md), [Discovery brief](00-discovery/02-discovery-brief.md) | ✅ Hoàn tất |
 | 01 BA | Hệ thống phải làm được gì về nghiệp vụ? | [BRD](01-ba/BRD.md), [User story](01-ba/user-stories.md) | ✅ Đã duyệt |
-| 02 Architecture | Hệ thống được thiết kế thế nào? | [SAD](02-architecture/SAD.md), [ADR](02-architecture/adr/README.md) | ✅ SAD đã duyệt; ADR-001, 002 đã chấp nhận, ADR-003 – 014 còn đề xuất |
+| 02 Architecture | Hệ thống được thiết kế thế nào? | [SAD](02-architecture/SAD.md), [ADR](02-architecture/adr/README.md) | ✅ SAD đã duyệt, ADR-001 – 014 đã chấp nhận |
 | 03 SRS | Dev cần xây chính xác cái gì? | [SRS](03-srs/README.md) (hợp đồng OpenAPI viết khi bắt đầu code) | ✅ Đã duyệt |
 
 ## Quy ước mã

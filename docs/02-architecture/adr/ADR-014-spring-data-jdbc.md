@@ -2,7 +2,7 @@
 
 | Mục | Nội dung |
 |---|---|
-| Trạng thái | Đề xuất |
+| Trạng thái | Đã chấp nhận (27/11/2026) |
 | Ngày | 25/11/2026 |
 | Liên quan | [SAD](../SAD.md) OPEN-3, [SRS](../../03-srs/README.md) SRS-DEC-01 |
 

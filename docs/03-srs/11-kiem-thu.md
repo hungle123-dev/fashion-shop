@@ -32,9 +32,17 @@ SAD mục 10.5 nêu chiến lược. File này nói cụ thể cần test gì v�
 | ARCH-05 | Mọi public method của service quản trị có `@PreAuthorize` (SRS-ADM-02) |
 | ARCH-06 | Chỉ `ordering` gọi các phương thức đổi tồn kho của `inventory.api` (SRS-ORD-20) |
 | ARCH-07 | Chỉ `GatewayResultHandler` đổi trạng thái `Payment` theo kết quả cổng (SRS-PAY-07) |
+| ARCH-08 | `@Transactional` (đặt trực tiếp) chỉ có ở `..application.service..` và, với module CRUD đơn giản, ở class `…Service` trong `..core..`. `@ApplicationModuleListener` có sẵn giao dịch, không tính |
+| ARCH-09 | Không trường nào có `@Autowired`, `@Value`, `@Inject` |
+| ARCH-10 | Chỉ `..adapter.out.persistence..` gọi `restore(…)` của aggregate |
+| ARCH-11 | Class trong `..adapter..` và `..application.service..` không `public` |
+| ARCH-12 | `..api..` không phụ thuộc `..domain..`, `..application..`, `..adapter..` |
+| ARCH-13 | `..adapter.in.web..` không phụ thuộc `..application.port.out..` |
+| ARCH-14 | Gói gốc module chỉ chứa `package-info` |
+| ARCH-15 | Tên class đúng hậu tố theo gói (SRS-CODE-07) |
 | ARCH-16 | Annotation nằm đúng tầng: controller chỉ ở `adapter.in.web`, listener sự kiện chỉ ở `adapter.in.event`, `@Scheduled` chỉ ở `adapter.in.scheduler` (SRS-DEC-13, [SRS 12 mục 13](12-quy-uoc-code.md#13-kiểm-tra-tự-động)) |
 
-ARCH-08 – 15 nằm ở [SRS 12 mục 13](12-quy-uoc-code.md#13-kiểm-tra-tự-động), chờ duyệt. Duyệt xong mới chép sang đây.
+ARCH-08 – 16 chép từ [SRS 12 mục 13](12-quy-uoc-code.md#13-kiểm-tra-tự-động) (đã duyệt 27/11/2026). Kiểm tra ngoài ArchUnit (FMT-01, HOOK-01, SCAN-01, BLD-01) xem ở đó.
 
 ## 3. Kịch bản bắt buộc
 

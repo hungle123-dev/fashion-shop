@@ -2,7 +2,7 @@
 
 | Mục | Nội dung |
 |---|---|
-| Phiên bản | 0.3 (nháp). Đã duyệt CODE-Q1 – Q6 (SRS-DEC-11 – 16) và các quy tắc sinh từ chúng (SRS-CODE-34, 35, ARCH-16, HOOK-01, SCAN-01). Phần còn lại của mục 2 – 15 chờ duyệt |
+| Phiên bản | 1.0. **Đã duyệt toàn bộ 27/11/2026.** CODE-Q1 – Q6 thành SRS-DEC-11 – 16; mục 2 – 15 duyệt cùng ngày. Khi code thấy chỗ vướng thì sửa file này kèm lý do |
 | Phạm vi | Backend Java (Spring Boot 4.2, Spring Modulith 2.2). Quy ước frontend viết ở file riêng khi tới chặng frontend |
 | Đầu vào | [SAD](../02-architecture/SAD.md) mục 6.2 – 6.4, [ADR-002](../02-architecture/adr/ADR-002-hexagonal-va-kiem-tra-ranh-gioi.md), [ADR-005](../02-architecture/adr/ADR-005-outbox-chua-dung-broker.md), [ADR-014](../02-architecture/adr/ADR-014-spring-data-jdbc.md), [01-quy-uoc-chung](01-quy-uoc-chung.md), [11-kiem-thu](11-kiem-thu.md) |
 | Cập nhật | 27/11/2026 |
@@ -468,7 +468,7 @@ class PaymentEventListener {
 
 ## 13. Kiểm tra tự động
 
-Bổ sung vào [11-kiem-thu mục 2](11-kiem-thu.md#2-test-kiến-trúc) khi duyệt:
+Đã duyệt 27/11/2026. Các quy tắc `ARCH-` đã chép sang [11-kiem-thu mục 2](11-kiem-thu.md#2-test-kiến-trúc):
 
 | ID | Quy tắc | Công cụ |
 |---|---|---|
@@ -480,7 +480,7 @@ Bổ sung vào [11-kiem-thu mục 2](11-kiem-thu.md#2-test-kiến-trúc) khi duy
 | ARCH-13 | `..adapter.in.web..` không phụ thuộc `..application.port.out..` | ArchUnit |
 | ARCH-14 | Gói gốc module chỉ chứa `package-info` | ArchUnit |
 | ARCH-15 | Tên class đúng hậu tố theo gói (SRS-CODE-07) | ArchUnit |
-| ARCH-16 | `@RestController`, `@Controller` chỉ có ở `..adapter.in.web..`. `@ApplicationModuleListener`, `@EventListener`, `@TransactionalEventListener` chỉ có ở `..adapter.in.event..`. `@Scheduled` chỉ có ở `..adapter.in.scheduler..` (SRS-DEC-13). **Đã duyệt, đã thêm vào 11-kiem-thu** | ArchUnit |
+| ARCH-16 | `@RestController`, `@Controller` chỉ có ở `..adapter.in.web..`. `@ApplicationModuleListener`, `@EventListener`, `@TransactionalEventListener` chỉ có ở `..adapter.in.event..`. `@Scheduled` chỉ có ở `..adapter.in.scheduler..` (SRS-DEC-13) | ArchUnit |
 | FMT-01 | Định dạng code | Spotless `check` |
 | HOOK-01 | Git hook bằng lefthook (`lefthook.yml` ở gốc repo, SRS-DEC-15). Pre-commit: `gitleaks` quét phần đã stage, Spotless kiểm file Java đã đổi. Pre-push: `./mvnw test` (Surefire, không container). Không dùng `--no-verify` | lefthook |
 | SCAN-01 | `gitleaks` quét toàn repo trong CI, chạy lại cả FMT-01 vì hook có thể bị bỏ qua (SRS-DEC-15) | gitleaks |

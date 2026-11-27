@@ -3,8 +3,8 @@
 | Mục | Nội dung |
 |---|---|
 | Tài liệu | Software Requirements Specification |
-| Phiên bản | 0.4 (nháp) |
-| Trạng thái | Quyết định và bổ sung đã duyệt 25/11/2026, đã cập nhật vào BRD 0.3. Bản 0.2: rà soát kỹ thuật 26/11/2026, xem [mục cuối](#rà-soát-kỹ-thuật-26112026). Bản 0.3: thêm quy ước code (12), SRS-DEC-11, 12. Bản 0.4: SRS-DEC-13 – 16 (27/11/2026) |
+| Phiên bản | 1.0 |
+| Trạng thái | Quyết định và bổ sung đã duyệt 25/11/2026, đã cập nhật vào BRD 0.3. Bản 0.2: rà soát kỹ thuật 26/11/2026, xem [mục cuối](#rà-soát-kỹ-thuật-26112026). Bản 0.3: thêm quy ước code (12), SRS-DEC-11, 12. Bản 0.4: SRS-DEC-13 – 16 (27/11/2026). **Bản 1.0: duyệt toàn bộ SRS gồm quy ước code (12), 27/11/2026** |
 | Phạm vi | MVP = GĐ1 + GĐ2 trong [feature theo module](../feature-theo-module.xlsx). GĐ3, GĐ4 chưa đặc tả |
 | Đầu vào | [BRD](../01-ba/BRD.md), [User story](../01-ba/user-stories.md), [SAD](../02-architecture/SAD.md), [ADR](../02-architecture/adr/README.md) |
 | Cập nhật | 27/11/2026 |
@@ -26,7 +26,7 @@ BRD nói **cần gì**, SAD nói **thiết kế thế nào**, SRS nói **dev ph�
 | [09-notification.md](09-notification.md) | Email: mẫu, điều kiện gửi, chống trùng, gửi lại | US-21 |
 | [10-frontend.md](10-frontend.md) | Route, cách render và cache, SEO, cookie, đo lường, màn hình | US-01 – 49 (phần giao diện) |
 | [11-kiem-thu.md](11-kiem-thu.md) | Chiến lược test, ánh xạ tiêu chí chấp nhận → test, kịch bản khó | Mọi story |
-| [12-quy-uoc-code.md](12-quy-uoc-code.md) | Quy ước code backend: gói trong module, phụ thuộc, đặt tên, từng tầng, lỗi, sự kiện, test, module mẫu (nháp; đã duyệt SRS-DEC-11 – 16, phần còn lại chờ duyệt) | Mọi story |
+| [12-quy-uoc-code.md](12-quy-uoc-code.md) | Quy ước code backend: gói trong module, phụ thuộc, đặt tên, từng tầng, lỗi, sự kiện, test, module mẫu (đã duyệt) | Mọi story |
 
 ## Cách đọc
 
