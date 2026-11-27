@@ -3,3 +3,4 @@ import type { components } from "./schema";
 
 export type Status = components["schemas"]["Status"];
 export type Problem = components["schemas"]["Problem"];
+export type CategoryNode = components["schemas"]["CategoryNode"];

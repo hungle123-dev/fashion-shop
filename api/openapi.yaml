@@ -20,8 +20,40 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Status'
+  /api/v1/categories/tree:
+    get:
+      operationId: getCategoryTree
+      summary: Cây danh mục đang hiển thị (US-01 #1)
+      description: |
+        Danh mục ẩn bị bỏ cùng toàn bộ con cháu (SRS-CAT-07). Anh em theo sort_order, rồi theo tên.
+        Khách chưa đăng nhập gọi được. Body là mảng các nút gốc.
+      tags: [catalog]
+      responses:
+        '200':
+          description: Các nút gốc, mỗi nút kèm cây con
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CategoryNode'
 components:
   schemas:
+    CategoryNode:
+      description: Một nút của cây danh mục hiển thị (SRS 02 mục API)
+      type: object
+      required: [id, name, path, children]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string, example: Giày }
+        path:
+          type: string
+          example: nam/giay
+          description: Đường dẫn đầy đủ, dùng cho URL /danh-muc/<path>
+        children:
+          type: array
+          items:
+            $ref: '#/components/schemas/CategoryNode'
     Status:
       description: Không trả phiên bản database hay số migration (SRS-GEN-04)
       type: object
