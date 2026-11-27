@@ -284,7 +284,7 @@ Lệnh chứa **kiểu domain đã kiểm** (`OrderNumber`, không phải `Strin
 
 Value object vẫn kiểm lại định dạng của chính nó như lưới an toàn. Nếu lỗi bật ra ở đây thì là thiếu kiểm ở DTO, cần thêm.
 
-**SRS-CODE-21. Listener sự kiện** (`adapter.in.event`): `@ApplicationModuleListener` (bất đồng bộ, sau commit, giao dịch riêng, SRS-GEN-16), mỗi phương thức gọi đúng một use case. Idempotent theo SRS-GEN-17: thao tác không áp dụng được thì ghi log rồi return, **không** ném lỗi (ném lỗi làm Modulith gửi lại mãi).
+**SRS-CODE-21. Listener sự kiện** (`adapter.in.event`): `@ApplicationModuleListener` (bất đồng bộ, sau commit, giao dịch riêng, SRS-GEN-16), mỗi phương thức gọi đúng một use case. Idempotent theo SRS-GEN-17: thao tác không áp dụng được thì ghi log rồi return, **không** ném lỗi. Ném lỗi thì sự kiện bị đánh dấu thất bại và tác vụ gửi lại chạy lại nó nhiều lần, tới khi chạm `abandon-after-attempts` thì bỏ hẳn (SRS-GEN-18, ADR-005): vừa tốn tài nguyên, vừa có thể bỏ mất một sự kiện lẽ ra phải xử lý. Chỉ ném lỗi khi lỗi tạm thời và gửi lại có ích (VD mất kết nối cơ sở dữ liệu).
 
 **SRS-CODE-22. Tác vụ hẹn giờ** (`adapter.in.scheduler`): `@Scheduled` + khoá theo SRS-GEN-19, gọi use case. Lịch đặt trong `application.yml` (`fixedDelayString = "${shop.jobs.cancel-overdue.delay:20s}"`), không ghi cứng.
 
@@ -433,7 +433,7 @@ Bổ sung vào [11-kiem-thu mục 2](11-kiem-thu.md#2-test-kiến-trúc) khi duy
 
 | ID | Quy tắc | Công cụ |
 |---|---|---|
-| ARCH-08 | `@Transactional` (đặt trực tiếp) chỉ có ở `..application.service..`. `@ApplicationModuleListener` có sẵn giao dịch, không tính | ArchUnit |
+| ARCH-08 | `@Transactional` (đặt trực tiếp) chỉ có ở `..application.service..` và, với module CRUD đơn giản, ở class `…Service` trong `..core..` ([mục 15](#15-module-crud-đơn-giản)). `@ApplicationModuleListener` có sẵn giao dịch, không tính | ArchUnit |
 | ARCH-09 | Không trường nào có `@Autowired`, `@Value`, `@Inject` | ArchUnit |
 | ARCH-10 | Chỉ `..adapter.out.persistence..` gọi `restore(…)` của aggregate | ArchUnit |
 | ARCH-11 | Class trong `..adapter..` và `..application.service..` không `public` | ArchUnit |
@@ -684,4 +684,4 @@ settings/
     └── out/persistence/        SettingRecord, JdbcSettingRepository
 ```
 
-Mọi quy ước khác giữ nguyên. Riêng ARCH-02 (không Spring trong domain) không áp cho `core` vì `core` chứa service. Gói `core` thay cho tên `domain` để quy tắc ArchUnit không nhầm.
+Mọi quy ước khác giữ nguyên. Riêng ARCH-02 (không Spring trong domain) không áp cho `core` vì `core` chứa service; ARCH-08 cho phép `@Transactional` ở `…Service` trong `core`. Gói `core` thay cho tên `domain` để quy tắc ArchUnit không nhầm.

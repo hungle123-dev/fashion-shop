@@ -3,15 +3,16 @@
 | Mục | Nội dung |
 |---|---|
 | Tài liệu | Solution Architecture Document (SAD) |
-| Phiên bản | 0.5 |
+| Phiên bản | 0.6 |
 | Trạng thái | **Đã duyệt 27/11/2026.** ADR-001, ADR-002 đã chấp nhận; các ADR còn lại vẫn ở trạng thái Đề xuất, xem [danh sách ADR](adr/README.md) |
 | Đầu vào | [BRD](../01-ba/BRD.md), [User story](../01-ba/user-stories.md), [Discovery brief](../00-discovery/02-discovery-brief.md) |
 | Quyết định | [ADR](adr/README.md) |
-| Cập nhật | 27/11/2026 |
+| Cập nhật | 27/11/2026 (0.6) |
 
 | Bản | Thay đổi |
 |---|---|
 | 0.1 | Bản đầu |
+| 0.6 | Sửa chữ cho khớp SRS, không đổi thiết kế: thêm sự kiện nội bộ `CatalogContentChanged`, `ContentChanged` vào bảng 6.3 và luồng 7.3 (thay cho `ProductChanged`, vốn là sự kiện gửi `audit`); bảng cache 10.3 ghi đúng trang danh mục render mỗi request, chỉ cache dữ liệu API; mục 6.4 ghi domain không phụ thuộc "thư viện lưu trữ" thay cho "JPA" (ADR-014) |
 | 0.5 | Khi viết quy ước code (SRS 12), đã duyệt 26/11/2026: phụ thuộc tính theo **kiểu**, kể cả kiểu sự kiện, nên bỏ hai vòng `ordering ↔ payment`, `catalog ↔ inventory` bằng interface phía nghe (mục 6.2, 6.3, SRS-DEC-11); gói `api` là named interface (mục 6.4, SRS-DEC-12) |
 | 0.4 | Rà soát kỹ thuật 26/11/2026 (đối chiếu source và tài liệu chính thức): ghi khoá idempotency bằng `INSERT … ON CONFLICT DO NOTHING` (mục 7.1); JUnit 6 / `archunit-junit6` (mục 4, 10.5); cột `stock_version` (mục 8.2); Argon2 cần BouncyCastle, header Nginx `always` (mục 10.2); thêm OPEN-6 |
 | 0.3 | Khi viết SRS: thêm phụ thuộc `inventory → catalog`, `inventory → settings`, `notification → ordering`; thêm sự kiện `SkuCreated`, `StockStatusChanged`; bỏ `CustomerEmailVerified` (lịch sử đơn truy vấn theo email đã xác thực); chốt OPEN-3 bằng ADR-014 |
@@ -274,7 +275,9 @@ flowchart LR
 | `SkuCreated` | catalog | inventory | Tạo dòng tồn kho 0 cho SKU mới |
 | `StockStatusChanged` | inventory | catalog | SKU chuyển giữa còn hàng và hết hàng: cập nhật bảng đọc lọc size, làm mới cache trang. Implements `catalog.api.events.SkuStockStatusChanged`; catalog nghe interface này (SRS-DEC-11) |
 | `StaffInvited` | staff | notification | Email mời quản trị |
-| `*Changed` (thao tác quản trị, kèm người thực hiện) | các module | audit | Ghi nhật ký |
+| `CatalogContentChanged(tags)` | catalog | chính catalog | Sau commit, gọi Storefront làm mới cache theo tag (luồng 7.3, SRS-FE-05) |
+| `ContentChanged(tags)` | content | chính content | Như trên cho banner, trang tĩnh (`home`, `page:<slug>`, `sitemap`) |
+| `*Changed` (thao tác quản trị, kèm người thực hiện, VD `ProductChanged`, `CategoryChanged`) | các module | audit | Ghi nhật ký |
 
 ### 6.4. Cấu trúc bên trong một module (Hexagonal)
 
@@ -283,7 +286,7 @@ ordering/
 ├── api/                      ← phần DUY NHẤT module khác được dùng
 │   ├── OrderingApi.java          (interface truy vấn, lệnh công khai)
 │   └── events/                   (OrderPlaced, OrderCancelled, ...)
-├── domain/                   ← Java thuần, không phụ thuộc Spring, JPA
+├── domain/                   ← Java thuần, không phụ thuộc Spring, thư viện lưu trữ
 │   ├── Order.java                (aggregate root, giữ luật chuyển trạng thái)
 │   ├── OrderLine.java, OrderStatus.java, OrderNumber.java
 │   └── ShippingFeePolicy.java    (domain service)
@@ -447,7 +450,7 @@ sequenceDiagram
     Note over SF,U: Tình trạng còn hàng theo size được tải thêm trên trình duyệt<br/>để trang HTML không bị cũ về tồn kho
 
     AD->>API: Sửa giá sản phẩm
-    API->>API: Commit, phát ProductChanged
+    API->>API: Commit, phát CatalogContentChanged(tags)
     API->>SF: POST /internal/revalidate qua mạng nội bộ (bí mật chung)<br/>tag: product-X1
     SF->>SF: Đánh dấu cache của trang đó là cũ
 ```
@@ -639,7 +642,7 @@ flowchart LR
 | Trình duyệt | File JS, CSS, ảnh có hash | Đổi tên file khi build |
 | CDN (chặng 3) | Ảnh, file tĩnh | Theo hash, theo thời hạn |
 | Next.js | HTML trang sản phẩm, trang chủ, trang tĩnh | Theo tag, khi backend báo thay đổi |
-| Next.js | HTML trang danh mục có bộ lọc | Theo tag và hết hạn sau 60 giây, vì bộ lọc size phụ thuộc tồn kho |
+| Next.js | Dữ liệu API của trang danh mục (HTML render mỗi request vì phụ thuộc tham số lọc) | Theo tag và hết hạn sau 60 giây, vì bộ lọc size phụ thuộc tồn kho ([SRS 10 mục 2](../03-srs/10-frontend.md#2-route-của-storefront)) |
 | Redis (chặng 3) | Kết quả đọc danh mục, cấu hình | Xoá khi có sự kiện thay đổi |
 | Không cache | Tồn kho, giỏ, checkout, tài khoản, API quản trị | |
 
