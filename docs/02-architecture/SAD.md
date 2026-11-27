@@ -3,11 +3,11 @@
 | Mục | Nội dung |
 |---|---|
 | Tài liệu | Solution Architecture Document (SAD) |
-| Phiên bản | 0.5 (nháp) |
-| Trạng thái | Chờ chủ dự án duyệt |
+| Phiên bản | 0.5 |
+| Trạng thái | **Đã duyệt 27/11/2026.** ADR-001, ADR-002 đã chấp nhận; các ADR còn lại vẫn ở trạng thái Đề xuất, xem [danh sách ADR](adr/README.md) |
 | Đầu vào | [BRD](../01-ba/BRD.md), [User story](../01-ba/user-stories.md), [Discovery brief](../00-discovery/02-discovery-brief.md) |
 | Quyết định | [ADR](adr/README.md) |
-| Cập nhật | 26/11/2026 |
+| Cập nhật | 27/11/2026 |
 
 | Bản | Thay đổi |
 |---|---|

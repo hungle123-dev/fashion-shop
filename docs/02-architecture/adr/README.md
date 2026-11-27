@@ -4,8 +4,8 @@ Mỗi file ghi một quyết định: bối cảnh, quyết định, phương á
 
 | ADR | Quyết định | Trạng thái |
 |---|---|---|
-| [ADR-001](ADR-001-modular-monolith.md) | Modular monolith thay vì microservices | Đề xuất |
-| [ADR-002](ADR-002-hexagonal-va-kiem-tra-ranh-gioi.md) | Hexagonal trong từng module, ranh giới kiểm tra bằng test | Đề xuất |
+| [ADR-001](ADR-001-modular-monolith.md) | Modular monolith thay vì microservices | Đã chấp nhận (27/11/2026) |
+| [ADR-002](ADR-002-hexagonal-va-kiem-tra-ranh-gioi.md) | Hexagonal trong từng module, ranh giới kiểm tra bằng test | Đã chấp nhận (27/11/2026) |
 | [ADR-003](ADR-003-postgresql-schema-theo-module.md) | PostgreSQL, mỗi module một schema | Đề xuất |
 | [ADR-004](ADR-004-giu-hang-bang-cap-nhat-co-dieu-kien.md) | Giữ hàng bằng cập nhật có điều kiện trong giao dịch | Đề xuất |
 | [ADR-005](ADR-005-outbox-chua-dung-broker.md) | Transactional outbox bằng Spring Modulith, chưa dùng message broker | Đề xuất |
