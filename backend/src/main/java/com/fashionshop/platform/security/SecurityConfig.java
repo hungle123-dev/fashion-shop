@@ -27,12 +27,13 @@ class SecurityConfig {
         // spa(): token được nạp ở mọi request nên cookie luôn có. Thiếu nó, từ Spring Security 6 token nạp lười và
         // frontend JavaScript không bao giờ nhận được cookie (mọi POST bị 403). Repository đặt sau để giữ SameSite.
         http.csrf(csrf -> csrf.spa().csrfTokenRepository(csrfRepository).ignoringRequestMatchers("/api/webhooks/**"))
-                .authorizeHttpRequests(auth -> auth.requestMatchers(HttpMethod.GET, "/api/v1/status")
-                        .permitAll()
-                        .requestMatchers("/actuator/health/**", "/error")
-                        .permitAll()
-                        .anyRequest()
-                        .authenticated())
+                .authorizeHttpRequests(
+                        auth -> auth.requestMatchers(HttpMethod.GET, "/api/v1/status", "/api/v1/categories/tree")
+                                .permitAll()
+                                .requestMatchers("/actuator/health/**", "/error")
+                                .permitAll()
+                                .anyRequest()
+                                .authenticated())
                 .exceptionHandling(e -> e.authenticationEntryPoint(
                                 (req, res, ex) -> write(res, json, ErrorCode.UNAUTHENTICATED, "Vui lòng đăng nhập."))
                         .accessDeniedHandler((req, res, ex) -> write(
