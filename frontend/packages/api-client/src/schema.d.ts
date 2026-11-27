@@ -30,7 +30,7 @@ export interface paths {
         };
         /**
          * Cây danh mục đang hiển thị (US-01
-         * @description Danh mục ẩn bị bỏ cùng toàn bộ con cháu (SRS-CAT-07). Anh em theo sort_order, rồi theo tên.
+         * @description Danh mục ẩn bị bỏ cùng toàn bộ con cháu (SRS-CAT-07). Anh em theo sort_order, rồi theo tên (Collator tiếng Việt), rồi id.
          *     Khách chưa đăng nhập gọi được. Body là mảng các nút gốc.
          */
         get: operations["getCategoryTree"];
@@ -53,7 +53,7 @@ export interface components {
             /** @example Giày */
             name: string;
             /**
-             * @description Đường dẫn đầy đủ, dùng cho URL /danh-muc/<path>
+             * @description Path trần của danh mục (không có tiền tố route); frontend ghép thành /danh-muc/<path>
              * @example nam/giay
              */
             path: string;
@@ -78,7 +78,7 @@ export interface components {
             /** @description Mã lỗi máy đọc */
             code: string;
             detail?: string;
-            requestId?: string;
+            requestId: string;
             errors?: {
                 field: string;
                 code: string;
