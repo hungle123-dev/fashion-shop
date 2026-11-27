@@ -46,7 +46,7 @@ Mỗi story backend có đủ các task dưới đây, bỏ task không áp dụ
 
 | Mốc | Mục tiêu | Epic chính | Story | Điểm | Trạng thái |
 |---|---|---|:-:|:-:|---|
-| M1 | Nền móng chạy được | EP00 | 3 | 7 | 1/3 Done |
+| M1 | Nền móng chạy được | EP00 | 3 | 7 | 2/3 Done |
 | M2 | Khách xem được danh mục, sản phẩm | EP01, EP02, EP11 (một phần) | 11 | 30 | To Do |
 | M3 | Khách mua được hàng (COD + online) | EP03, EP04, EP05, EP12 | 13 | 44 | To Do |
 | M4 | Tài khoản khách | EP06 | 6 | 17 | To Do |
@@ -63,10 +63,10 @@ Thứ tự mốc theo phụ thuộc: phải có sản phẩm (M2) mới có gi�
 | Key | Loại | Tiêu đề | Tham chiếu | Ưu tiên | Điểm | Phụ thuộc | Trạng thái |
 |---|---|---|---|---|:-:|---|---|
 | FS-1 | Story | Walking skeleton backend: `common`, migration `common`, ARCH-01..23, `GET /api/v1/status` | SRS 12 mục 2.4, 2.5, 13 | Nền | 3 | — | **Done** (`05b9ea0`) |
-| FS-2 | Story | Chạy toàn hệ thống bằng một lệnh: compose up, Nginx → storefront/admin → backend, trang status hiển thị qua `https://shop.localhost` | SAD, ADR-013 | Nền | 2 | FS-1 | To Do |
+| FS-2 | Story | Chạy toàn hệ thống bằng một lệnh: compose up, Nginx → storefront/admin → backend, trang status hiển thị qua `https://shop.localhost` | SAD, ADR-013 | Nền | 2 | FS-1 | **Done** (`feat/infra-compose`) |
 | FS-3 | Story | Hạ tầng sự kiện: ShedLock (bảng `common.shedlock`), JOB-04 gửi lại sự kiện lỗi, JOB-08 dọn archive. Làm cùng lát đầu tiên có `@ApplicationModuleListener` (FS-17) | SRS-GEN-16 – 19, JOB-04, JOB-08 | Nền | 2 | FS-1 | To Do |
 
-Task của FS-2: `docker compose config --quiet`; build image backend; kiểm healthcheck `/actuator/health/readiness`; CI (`ci.yml`) chạy `mvnw verify` và `pnpm build` xanh.
+Task của FS-2: `docker compose config --quiet`; build image backend; kiểm healthcheck `/actuator/health/readiness`; CI (`ci.yml`) chạy `mvnw verify` và `pnpm build` xanh. Cách kiểm lại bằng tay: [infra/README.md](../../infra/README.md) mục "Kiểm tra sau khi chạy".
 
 ---
 
