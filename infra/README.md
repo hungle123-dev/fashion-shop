@@ -39,4 +39,6 @@ healthy (`depends_on: service_healthy`), nên thấy `nginx` chạy là backend 
 | `curl -o /dev/null -w "%{http_code}" https://admin.localhost/` | `200` | App admin |
 | `docker compose logs backend \| grep -E "WARN\|ERROR"` | Không có dòng nào | Khởi động sạch, Flyway chạy xong |
 
-Menu danh mục hiện "Không tải được danh mục" là đúng cho tới khi xong lát C1 (`GET /api/v1/categories/tree` chưa có).
+Database mới chưa có danh mục nên menu hiện "Chưa có danh mục nào" (chưa có màn hình quản trị FS-44 và dữ liệu mẫu
+FS-13). Muốn thử menu thì thêm tay vài dòng `catalog.category` bằng `docker compose exec postgres psql -U shop -d shop`.
+Menu cache 60 giây (SRS-FE-05), nên sửa dữ liệu xong có thể phải chờ.
