@@ -91,12 +91,12 @@ class LayerRulesTest {
                             || isCommonDomain(target)
                             || sameContextLayer(source, target, "domain")
                             || sameContextLayer(source, target, "application")
-                            || startsWithAny(
+                            || isInAnyPackageTree(
                                     target.getPackageName(),
-                                    "org.slf4j.",
-                                    "org.springframework.stereotype.",
-                                    "org.springframework.transaction.",
-                                    "org.springframework.security.access.prepost.")))
+                                    "org.slf4j",
+                                    "org.springframework.stereotype",
+                                    "org.springframework.transaction",
+                                    "org.springframework.security.access.prepost")))
             .allowEmptyShould(true);
 
     @ArchTest
@@ -349,9 +349,14 @@ class LayerRulesTest {
         return locate(target).filter(targetLocation -> !targetLocation.sameContextAs(sourceLocation));
     }
 
-    private static boolean startsWithAny(String packageName, String... prefixes) {
-        for (String prefix : prefixes) {
-            if (packageName.startsWith(prefix)) {
+    /**
+     * Gói nằm trong một trong các cây gói: chính gói gốc hoặc gói con. So cả trường hợp bằng nhau vì
+     * {@code @Service} nằm ngay ở {@code org.springframework.stereotype}, không ở gói con; thêm "." khi so tiền tố để
+     * {@code org.slf4jx} không khớp nhầm {@code org.slf4j}.
+     */
+    private static boolean isInAnyPackageTree(String packageName, String... roots) {
+        for (String root : roots) {
+            if (packageName.equals(root) || packageName.startsWith(root + ".")) {
                 return true;
             }
         }
