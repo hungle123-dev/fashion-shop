@@ -41,4 +41,18 @@ healthy (`depends_on: service_healthy`), nên thấy `nginx` chạy là backend 
 
 Database mới chưa có danh mục nên menu hiện "Chưa có danh mục nào" (chưa có màn hình quản trị FS-44 và dữ liệu mẫu
 FS-13). Muốn thử menu thì thêm tay vài dòng `catalog.category` bằng `docker compose exec postgres psql -U shop -d shop`.
-Menu cache 60 giây (SRS-FE-05), nên sửa dữ liệu xong có thể phải chờ.
+Menu và trang danh mục cache 60 giây (SRS-FE-05), nên sửa dữ liệu xong có thể phải chờ.
+
+### Mã HTTP của trang danh mục (SRS-FE-24)
+
+Cần có danh mục `nam/giay` đang hiển thị và một dòng `catalog.category_redirect` với `old_path = 'nam/giay-cu'` trỏ tới
+nó. Lệnh dưới dùng `curl -s -o /dev/null -w "%{http_code} %{redirect_url}"`:
+
+| URL | Kết quả mong đợi | Kiểm điều gì |
+|---|---|---|
+| `https://shop.localhost/danh-muc/nam/giay` | `200` | Tìm thấy |
+| `https://shop.localhost/danh-muc/nam/giay-cu?size=M&size=L` | `308 https://shop.localhost/danh-muc/nam/giay?size=M&size=L` | Path cũ chuyển hướng vĩnh viễn, giữ query (US-29 #3) |
+| URL của danh mục đang ẩn (hoặc có tổ tiên ẩn) | `404` | US-01 #3 |
+| `https://shop.localhost/danh-muc/Nam` | `404` | Path sai định dạng là 404, không phải 400 (SRS-CAT-07) |
+
+Mã HTTP chỉ đúng khi trang không stream trước lúc gọi API: không thêm `loading.tsx` hay `<Suspense>` cho trang này.
