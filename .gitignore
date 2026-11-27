@@ -24,3 +24,5 @@ node_modules/
 .env.*
 !.env.example
 infra/certs/
+
+LESSON.md
