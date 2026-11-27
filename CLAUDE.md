@@ -26,14 +26,21 @@ Người dùng đang trong giai đoạn **học và thực hành**. Mặc địn
 
 ## 3. Bản đồ repo
 
-Ngày 27/11/2026 đã **xoá toàn bộ code** (backend, frontend, infra, api, scripts, CI, lefthook) để làm lại từ đầu; chỉ giữ tài liệu. Code cũ vẫn còn trong lịch sử git (commit `dc6b1ae` trở về trước) để tham khảo.
-
 ```text
+api/openapi.yaml          Hợp đồng API (OpenAPI 3.1)
+backend/                  Spring Boot, Maven Wrapper
+  src/main/java/com/fashionshop/
+    shared/               Kiểu dùng chung: ErrorCode, DomainException, IdGenerator (module OPEN)
+    platform/             Hạ tầng: time, web (Problem Details, requestId), security
+    settings/             Module CRUD mẫu (SRS 12 mục 15)
+    catalog/              Module đầy đủ (SRS 12 mục 2.1), đang làm
+  src/main/resources/db/migration/<module>/   Migration Flyway theo module
+frontend/                 apps/storefront, apps/admin, packages/ui, packages/api-client
+infra/                    docker-compose.yml, nginx/, .env.example, certs/ (gitignored)
+scripts/new-module.py     Sinh khung module backend
 docs/                     00-discovery → 01-ba (BRD, user story) → 02-architecture (SAD, ADR) → 03-srs
-infra/.env, infra/certs/  Chỉ ở local (gitignored): biến môi trường, chứng chỉ mkcert; giữ lại để dùng khi dựng lại hạ tầng
+LESSON.md                 Kiến thức "tại sao" (xem mục 8), chỉ ở local, không commit
 ```
-
-Cấu trúc đích của code (khi làm lại) do tài liệu quy định: SRS 12 mục 2 (gói backend), ADR-008 (frontend), ADR-011 (`api/openapi.yaml`).
 
 ## 4. Tài liệu là nguồn chuẩn
 
@@ -44,8 +51,6 @@ Thứ tự đọc khi làm một tính năng: **SRS của module** (`docs/03-srs
 - Mã lỗi: chỉ dùng mã có trong `shared/ErrorCode` (khớp SRS 01 mục 3.1).
 
 ## 5. Lệnh thường dùng
-
-Áp dụng lại khi code tương ứng được dựng lại.
 
 ```bash
 # Backend (chạy trong backend/)
@@ -89,17 +94,24 @@ Chi tiết ở SRS 12. Những điểm hay vi phạm:
 - Commit message: Conventional Commits, tiếng Việt. Dòng đầu nói *làm gì*; thân (sau dòng trống) nói *vì sao* khi không hiển nhiên.
 - Chỉ commit/push khi người dùng yêu cầu. **Force-push và xoá nhánh remote phải hỏi lại mỗi lần.**
 - **Commit thường xuyên ở local, nhưng chỉ push khi xong trọn một feature** (ví dụ cả lát C1: migration → domain → service → adapter → API → giao diện, test xanh). Không push từng bước nhỏ. Khi hướng dẫn, chỉ gợi ý `git push` ở cuối feature.
-- Không commit (chỉ để local, đã gitignore): `infra/.env`, `infra/certs/`, `web-request-lifecycle.md`.
-- lefthook và CI (GitHub Actions) đã xoá cùng code; dựng lại theo SRS-DEC-15 (HOOK-01, SCAN-01) khi có code.
+- Không commit (chỉ để local, đã gitignore): `infra/.env`, `infra/certs/`, `web-request-lifecycle.md`, `LESSON.md`.
+- lefthook: pre-commit chạy gitleaks + spotless:check; pre-push chạy `mvnw test`. CI (GitHub Actions) chạy lại toàn bộ.
 
-## 8. Cách làm việc (rút kinh nghiệm lần làm đầu)
+## 8. LESSON.md: tự động ghi kiến thức "tại sao"
 
-Lần đầu bị bỏ vì: cấu trúc gói backend, thiết kế đường đọc (nhiều lớp đổi kiểu), cấu trúc frontend chưa thuyết phục người dùng, và Claude sửa đi sửa lại, đổi thiết kế giữa chừng, đi quá nhanh. Từ nay:
+`LESSON.md` ghi **kiến thức và lý do thiết kế**, không phải nhật ký gỡ lỗi công cụ. Mỗi mục trả lời một câu hỏi "tại sao lại làm thế này?". **Claude chủ động thêm mục mới** (không cần hỏi) khi trong phiên gặp:
 
-- **Chốt thiết kế trước khi code.** Đối chiếu tài liệu, trình bày cấu trúc và lý do, chờ người dùng đồng ý rồi mới viết. Điều tài liệu chưa nói: ghi vào tài liệu trước. Không đổi thiết kế giữa chừng.
-- **Cấu trúc do tài liệu quy định** (SRS 12, SAD, ADR). Người dùng thấy cấu trúc không ổn thì sửa tài liệu trước, không lặng lẽ làm khác.
-- **Đi từng bước nhỏ**, mỗi bước giải thích đủ để người dùng hiểu trước khi sang bước sau.
-- **Chạy thử trước khi đưa code**; không đưa code chưa kiểm.
+- một quyết định thiết kế có lý do không hiển nhiên (chỉ mục, ràng buộc, kiểu dữ liệu, cấu trúc gói, cách lưu cây...);
+- một quy tắc nghiệp vụ được hiện thực bằng một kỹ thuật đáng chú ý;
+- một khái niệm kiến trúc, bảo mật, thuật toán người dùng vừa hỏi hoặc vừa hiểu sai;
+- một đánh đổi rõ ràng giữa các phương án.
+
+Không ghi: lỗi gõ nhầm, lỗi cấu hình công cụ, cách dùng lệnh (trừ khi đằng sau có một khái niệm đáng học).
+
+Cách ghi:
+- Theo mẫu ở đầu `LESSON.md`: **trả lời ngắn → giải thích (ví dụ bằng dữ liệu của dự án) → đánh đổi**, kèm đường dẫn code liên quan.
+- Thêm vào đúng nhóm chủ đề, đánh số tiếp theo (`K-xxx`). Không trùng mục đã có; có thêm góc nhìn thì bổ sung vào mục cũ.
+- Cuối lượt trả lời, báo một dòng: "Đã ghi vào LESSON.md: K-xxx …".
 
 ## 9. Môi trường máy dev hiện tại
 
@@ -111,5 +123,7 @@ Lần đầu bị bỏ vì: cấu trúc gói backend, thiết kế đường đ�
 
 ## 10. Trạng thái hiện tại
 
-- Tài liệu (BRD, SAD, ADR-001..014, SRS 1.0) đã duyệt; SRS 02 mục 5 và 10-frontend có thêm phần `categories/resolve` (thiết kế lát C2, chưa code).
-- 27/11/2026: xoá toàn bộ code để làm lại (xem mục 3, mục 8). Bước tiếp theo: cùng người dùng xem lại cấu trúc backend (SRS 12 mục 2), đường đọc (SRS-CODE-17, 19) và frontend (ADR-008) trong tài liệu, sửa tài liệu nếu cần, rồi mới dựng lại.
+- Tài liệu (BRD, SAD, ADR-001..014, SRS 1.0) đã duyệt.
+- Walking skeleton xong, chạy thật end-to-end qua Docker Compose, CI xanh.
+- **Lát C1 của catalog (cây danh mục) xong**: migration `category` → domain `CategoryOutline`, `CategoryTree` → `CategoryService` → `JdbcCategoryReadModel` → `GET /api/v1/categories/tree` (khách gọi được) → OpenAPI → menu trong layout storefront (cache 60 giây + tag `category-tree`). Đã chạy thật qua Docker Compose. Chưa có dữ liệu mẫu: thêm danh mục bằng SQL tay cho tới khi có màn quản trị.
+- Tiếp theo: **lát C2, trang danh mục**: `GET /api/v1/categories/resolve` (SRS-CAT-07: tìm theo path, 308 cho path cũ, 404 khi ẩn, breadcrumb) và trang `/danh-muc/[...path]`. Link danh mục trên menu trả 404 cho tới khi xong C2.
