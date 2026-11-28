@@ -39,6 +39,8 @@ services:
       DB_PASSWORD: ${DB_PASSWORD:?đặt trong infra/.env}
       REDIS_HOST: redis
       COOKIE_SECURE: "true"
+      # Compose là môi trường dev: nạp danh mục, bảng size, sản phẩm mẫu (FS-13b, SAD QS-10)
+      SPRING_PROFILES_ACTIVE: dev
 
   postgres:
     image: postgres:18

@@ -1,0 +1,7 @@
+# Profile dev (FS-13b): docker compose bật sẵn; chạy local thì ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev.
+# Không đặt SPRING_PROFILES_ACTIVE trong infra/.env: test cũng đọc file đó (spring.config.import) và sẽ nạp dữ liệu mẫu.
+spring:
+  flyway:
+    # Thêm dữ liệu mẫu (danh mục, bảng size). DB đã chạy dev mà sau này khởi động không có dev thì Flyway báo thiếu
+    # migration: DB dev luôn chạy dev, DB thật không bao giờ chạy dev, nên chấp nhận.
+    locations: classpath:db/migration,classpath:db/sample

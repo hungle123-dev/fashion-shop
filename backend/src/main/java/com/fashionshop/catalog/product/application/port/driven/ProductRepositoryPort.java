@@ -19,6 +19,9 @@ public interface ProductRepositoryPort {
 
     Optional<Product> findById(ProductId id);
 
+    /** Bảng sản phẩm có dòng nào chưa. */
+    boolean existsAny();
+
     /** Mã đã có biến thể nào dùng chưa, để service sinh mã khác (SRS-CAT-04). */
     boolean isVariantCodeTaken(VariantCode code);
 }

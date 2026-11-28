@@ -130,6 +130,15 @@ class ProductPersistenceAdapterIT {
     }
 
     @Test
+    void biet_bang_da_co_san_pham_hay_chua() {
+        assertThat(adapter.existsAny()).isFalse();
+
+        adapter.add(aDraftProduct(ids));
+
+        assertThat(adapter.existsAny()).isTrue();
+    }
+
+    @Test
     void khong_co_san_pham_thi_tra_rong() {
         assertThat(adapter.findById(new ProductId(uuid(777)))).isEmpty();
     }

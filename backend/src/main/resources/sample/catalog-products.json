@@ -1,0 +1,123 @@
+[
+  {
+    "name": "Áo thun cổ tròn cotton",
+    "description": "<p>Áo thun cổ tròn dáng suông, vải cotton dày vừa, mặc hằng ngày.</p>",
+    "material": "100% cotton",
+    "care": "Giặt máy nước lạnh, không dùng chất tẩy",
+    "primaryCategory": "nam/ao-thun",
+    "secondaryCategories": ["nu/ao"],
+    "gender": "UNISEX",
+    "sizeChartId": "019ac000-0000-7000-8000-0000000000a1",
+    "shape": "tshirt",
+    "variants": [
+      { "colorName": "Đen", "colorFamily": "BLACK", "colorHex": "#1f1f1f", "price": 199000, "compareAtPrice": 249000, "sizes": ["S", "M", "L", "XL"], "image": "ao-thun-co-tron-den" },
+      { "colorName": "Trắng", "colorFamily": "WHITE", "colorHex": "#f2f2f0", "price": 199000, "compareAtPrice": null, "sizes": ["S", "M", "L", "XL"], "image": "ao-thun-co-tron-trang" },
+      { "colorName": "Xanh navy", "colorFamily": "NAVY", "colorHex": "#1f2a44", "price": 199000, "compareAtPrice": null, "sizes": ["M", "L", "XL"], "image": "ao-thun-co-tron-navy" }
+    ]
+  },
+  {
+    "name": "Áo thun thể thao thoáng khí",
+    "description": "<p>Vải dệt lỗ thoát mồ hôi nhanh, đường may phẳng không cọ da.</p>",
+    "material": "92% polyester, 8% spandex",
+    "care": "Giặt máy, phơi trong bóng râm",
+    "primaryCategory": "nam/ao-thun",
+    "secondaryCategories": ["nam/giay/chay-bo"],
+    "gender": "MEN",
+    "sizeChartId": "019ac000-0000-7000-8000-0000000000a1",
+    "shape": "tshirt",
+    "variants": [
+      { "colorName": "Xám", "colorFamily": "GREY", "colorHex": "#8a8d91", "price": 249000, "compareAtPrice": null, "sizes": ["S", "M", "L", "XL"], "image": "ao-the-thao-xam" },
+      { "colorName": "Xanh dương", "colorFamily": "BLUE", "colorHex": "#2b6cb0", "price": 249000, "compareAtPrice": 299000, "sizes": ["S", "M", "L"], "image": "ao-the-thao-xanh-duong" }
+    ]
+  },
+  {
+    "name": "Quần short kaki",
+    "description": "<p>Quần short kaki dài trên gối, cạp có đỉa đeo thắt lưng.</p>",
+    "material": "98% cotton, 2% spandex",
+    "care": "Giặt máy, ủi nhiệt độ trung bình",
+    "primaryCategory": "nam/quan-short",
+    "secondaryCategories": [],
+    "gender": "MEN",
+    "sizeChartId": "019ac000-0000-7000-8000-0000000000a2",
+    "shape": "shorts",
+    "variants": [
+      { "colorName": "Be", "colorFamily": "BEIGE", "colorHex": "#d8c3a5", "price": 299000, "compareAtPrice": 359000, "sizes": ["29", "30", "31", "32"], "image": "quan-short-kaki-be" },
+      { "colorName": "Đen", "colorFamily": "BLACK", "colorHex": "#262626", "price": 299000, "compareAtPrice": null, "sizes": ["29", "30", "31", "32"], "image": "quan-short-kaki-den" }
+    ]
+  },
+  {
+    "name": "Quần short chạy bộ 2 lớp",
+    "description": "<p>Lớp ngoài nhẹ, lớp lót co giãn, túi nhỏ sau cạp để chìa khoá.</p>",
+    "material": "100% polyester",
+    "care": "Giặt tay hoặc giặt máy chế độ nhẹ",
+    "primaryCategory": "nam/quan-short",
+    "secondaryCategories": ["nam/giay/chay-bo"],
+    "gender": "MEN",
+    "sizeChartId": "019ac000-0000-7000-8000-0000000000a2",
+    "shape": "shorts",
+    "variants": [
+      { "colorName": "Đen", "colorFamily": "BLACK", "colorHex": "#1a1a1a", "price": 279000, "compareAtPrice": null, "sizes": ["29", "30", "31", "32"], "image": "quan-chay-bo-den" },
+      { "colorName": "Cam", "colorFamily": "ORANGE", "colorHex": "#e07a2f", "price": 279000, "compareAtPrice": 329000, "sizes": ["30", "31"], "image": "quan-chay-bo-cam" }
+    ]
+  },
+  {
+    "name": "Giày chạy bộ đế êm",
+    "description": "<p>Đế giữa dày giảm chấn, mũ giày vải lưới thoáng, dây buộc phẳng.</p>",
+    "material": "Mũ giày vải lưới, đế cao su",
+    "care": "Lau bằng khăn ẩm, không giặt máy",
+    "primaryCategory": "nam/giay/chay-bo",
+    "secondaryCategories": [],
+    "gender": "MEN",
+    "sizeChartId": "019ac000-0000-7000-8000-0000000000a3",
+    "shape": "shoe",
+    "variants": [
+      { "colorName": "Đen / Trắng", "colorFamily": "MULTI", "colorHex": "#2d2d2d", "price": 899000, "compareAtPrice": 1090000, "sizes": ["39", "40", "41", "42", "43"], "image": "giay-chay-bo-den-trang" },
+      { "colorName": "Xanh lá", "colorFamily": "GREEN", "colorHex": "#3f7d58", "price": 899000, "compareAtPrice": null, "sizes": ["40", "41", "42"], "image": "giay-chay-bo-xanh-la" }
+    ]
+  },
+  {
+    "name": "Đầm suông linen",
+    "description": "<p>Đầm suông dài qua gối, vải linen mỏng, có túi hai bên.</p>",
+    "material": "70% linen, 30% viscose",
+    "care": "Giặt tay, ủi khi còn ẩm",
+    "primaryCategory": "nu/dam",
+    "secondaryCategories": [],
+    "gender": "WOMEN",
+    "sizeChartId": "019ac000-0000-7000-8000-0000000000a4",
+    "shape": "dress",
+    "variants": [
+      { "colorName": "Be", "colorFamily": "BEIGE", "colorHex": "#e3d5c1", "price": 459000, "compareAtPrice": null, "sizes": ["S", "M", "L"], "image": "dam-suong-linen-be" },
+      { "colorName": "Xanh lá", "colorFamily": "GREEN", "colorHex": "#6b8f71", "price": 459000, "compareAtPrice": 559000, "sizes": ["S", "M", "L"], "image": "dam-suong-linen-xanh-la" }
+    ]
+  },
+  {
+    "name": "Đầm hoa nhí cổ vuông",
+    "description": "<p>Đầm cổ vuông tay phồng, chân váy xoè nhẹ.</p>",
+    "material": "100% rayon",
+    "care": "Giặt tay nước lạnh",
+    "primaryCategory": "nu/dam",
+    "secondaryCategories": [],
+    "gender": "WOMEN",
+    "sizeChartId": "019ac000-0000-7000-8000-0000000000a4",
+    "shape": "dress",
+    "variants": [
+      { "colorName": "Hồng", "colorFamily": "PINK", "colorHex": "#e8a0b4", "price": 399000, "compareAtPrice": 499000, "sizes": ["S", "M", "L"], "image": "dam-hoa-nhi-hong" },
+      { "colorName": "Vàng", "colorFamily": "YELLOW", "colorHex": "#e9c46a", "price": 399000, "compareAtPrice": null, "sizes": ["S", "M"], "image": "dam-hoa-nhi-vang" }
+    ]
+  },
+  {
+    "name": "Áo sơ mi lụa tay dài",
+    "description": "<p>Sơ mi lụa mềm, cổ đức, cài khuy giữa.</p>",
+    "material": "100% lụa nhân tạo",
+    "care": "Giặt tay, không vắt mạnh",
+    "primaryCategory": "nu/ao",
+    "secondaryCategories": [],
+    "gender": "WOMEN",
+    "sizeChartId": "019ac000-0000-7000-8000-0000000000a4",
+    "shape": "shirt",
+    "variants": [
+      { "colorName": "Trắng", "colorFamily": "WHITE", "colorHex": "#f4f1ea", "price": 349000, "compareAtPrice": null, "sizes": ["S", "M", "L"], "image": "so-mi-lua-trang" },
+      { "colorName": "Đỏ đô", "colorFamily": "RED", "colorHex": "#8c2a3c", "price": 349000, "compareAtPrice": 419000, "sizes": ["S", "M", "L"], "image": "so-mi-lua-do-do" }
+    ]
+  }
+]

@@ -104,6 +104,15 @@ class CategoryQueryServiceTest {
         assertThatThrownBy(() -> service.resolve("nu")).isInstanceOf(CategoryNotFoundException.class);
     }
 
+    @Test
+    void tim_id_theo_path_ke_ca_danh_muc_an() {
+        categories.outlines = List.of(anOutline(1, null, "Nam", "nam", 0, false), aChild(2, 1, "Giày", "nam/giay"));
+
+        assertThat(service.findIdByPath("nam/giay")).contains(categoryId(2).value());
+        assertThat(service.findIdByPath("nu")).isEmpty();
+        assertThat(service.findIdByPath("Nam//GIAY")).isEmpty();
+    }
+
     /** Port giả viết tay (SRS 12 mục 12): đủ đơn giản, không cần mock framework. */
     private static final class FakeCategoryReadPort implements CategoryReadPort {
         private List<CategoryOutline> outlines = List.of();

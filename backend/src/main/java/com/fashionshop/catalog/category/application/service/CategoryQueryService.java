@@ -11,6 +11,8 @@ import com.fashionshop.catalog.category.domain.valueobject.CategoryOutline;
 import com.fashionshop.catalog.category.domain.valueobject.CategoryPath;
 import com.fashionshop.catalog.category.domain.valueobject.CategoryTree;
 import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -50,6 +52,17 @@ class CategoryQueryService implements CategoryQueryUseCase {
                         .map(target -> new CategoryResolutionView.Redirect(
                                 CATEGORY_PAGE_PREFIX + target.path().value())))
                 .orElseThrow(() -> new CategoryNotFoundException(path));
+    }
+
+    /** Đọc thẳng danh sách dòng, không qua {@code CategoryTree}: cây bỏ danh mục ẩn và nhánh của nó. */
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<UUID> findIdByPath(String path) {
+        return CategoryPath.parse(path)
+                .flatMap(categoryPath -> categories.findAllOutlines().stream()
+                        .filter(outline -> outline.path().equals(categoryPath))
+                        .map(outline -> outline.id().value())
+                        .findFirst());
     }
 
     private static CategoryResolutionView.Found toFound(CategoryOutline category, CategoryTree tree) {

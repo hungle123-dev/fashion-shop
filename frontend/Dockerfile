@@ -11,6 +11,8 @@ COPY . .
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile
 # Không gọi API lúc build (SRS-FE-25): trang dùng connection() nên render lúc có request
 RUN pnpm --filter ${APP} build
+# App chưa có public/ (admin) vẫn COPY được ở bước sau
+RUN mkdir -p apps/${APP}/public
 
 FROM base AS run
 ARG APP
@@ -19,6 +21,8 @@ WORKDIR /app
 RUN addgroup -S app && adduser -S app -G app
 COPY --from=build --chown=app:app /repo/apps/${APP}/.next/standalone ./
 COPY --from=build --chown=app:app /repo/apps/${APP}/.next/static ./apps/${APP}/.next/static
+# standalone không gồm public/ (ảnh mẫu public/sample/, FS-13b), phải chép riêng
+COPY --from=build --chown=app:app /repo/apps/${APP}/public ./apps/${APP}/public
 USER app
 ENV APP_DIR=apps/${APP}
 CMD ["sh", "-c", "node ${APP_DIR}/server.js"]
