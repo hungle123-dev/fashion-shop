@@ -47,7 +47,7 @@ Mỗi story backend có đủ các task dưới đây, bỏ task không áp dụ
 | Mốc | Mục tiêu | Epic chính | Story | Điểm | Trạng thái |
 |---|---|---|:-:|:-:|---|
 | M1 | Nền móng chạy được | EP00 | 3 | 7 | 2/3 Done |
-| M2 | Khách xem được danh mục, sản phẩm | EP01, EP02, EP11 (một phần) | 11 | 30 | 2/11 Done |
+| M2 | Khách xem được danh mục, sản phẩm | EP01, EP02, EP11 (một phần) | 11 | 30 | 3/11 Done |
 | M3 | Khách mua được hàng (COD + online) | EP03, EP04, EP05, EP12 | 13 | 44 | To Do |
 | M4 | Tài khoản khách | EP06 | 6 | 17 | To Do |
 | M5 | Quản trị | EP07 – EP10 | 14 | 47 | To Do |
@@ -76,7 +76,7 @@ Task của FS-2: `docker compose config --quiet`; build image backend; kiểm he
 |---|---|---|---|---|:-:|---|---|
 | FS-10 | Story | **C1** Cây danh mục: `GET /api/v1/categories/tree`, menu storefront | US-01 #1, #3; 02-catalog mục 5, thiết kế C1/C2 | Must | 2 | FS-1 | **Done** (`feat/catalog-category-tree`) |
 | FS-11 | Story | **C2** Giải URL danh mục `GET /api/v1/categories/resolve`, trang `/danh-muc/[...path]`, chuyển hướng path cũ | SRS-CAT-07, US-29 #3, US-46 | Must | 3 | FS-10 | **Done** (`feat/catalog-category-resolve`) |
-| FS-12 | Story | `settings`: đọc cấu hình `CFG-` qua use case (chưa có màn hình sửa) | 08-quan-tri mục 3, SRS 12 mục 15 | Must | 2 | FS-1 | To Do |
+| FS-12 | Story | `settings`: đọc cấu hình `CFG-` qua use case (chưa có màn hình sửa) | 08-quan-tri mục 3, SRS 12 mục 15 | Must | 2 | FS-1 | **Done** (`feat/settings-doc-cau-hinh`) |
 | FS-13 | Story | Mô hình sản phẩm: `product`, `variant`, `sku`, ảnh, bảng size; script dữ liệu mẫu cho dev | 02-catalog mục 2, SRS-CAT-01 – 05; S4 | Must | 5 | FS-10 | To Do |
 | FS-14 | Story | Bảng đọc `listing_variant`, dựng lại toàn bộ (SRS-CAT-10) | SRS-CAT-09, 10 | Must | 3 | FS-13 | To Do |
 | FS-15 | Story | Danh sách theo danh mục: lọc, sắp xếp, chia trang | US-01, US-02, US-03, US-05; SRS-CAT-11; SRS-FE-06 | Must | 5 | FS-11, FS-14 | To Do |
