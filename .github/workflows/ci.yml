@@ -45,6 +45,11 @@ jobs:
 
   secrets:
     runs-on: ubuntu-latest
+    # Khai ở job thì thay hẳn quyền cấp workflow, nên ghi lại contents. Trên PR, gitleaks gọi API
+    # GET /pulls/{n}/commits để chỉ quét commit của PR, cần pull-requests: read (thiếu thì 403).
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
       - uses: actions/checkout@v5
         with:
