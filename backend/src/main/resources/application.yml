@@ -30,6 +30,13 @@ spring:
       port: ${REDIS_PORT:6379}
   session:
     timeout: 14d
+  cache:
+    # Cache trong bộ nhớ (01-quy-uoc-chung mục 9). Ghi rõ caffeine: có Redis trên classpath thì Spring tự chọn Redis
+    type: caffeine
+    cache-names: settings
+    caffeine:
+      # recordStats: Actuator xuất số lần trúng/trượt cache (không bật thì Micrometer cảnh báo lúc khởi động)
+      spec: expireAfterWrite=30s,recordStats
   modulith:
     events:
       # SRS-GEN-18: bảng event_publication, event_publication_archive do migration của common tạo.

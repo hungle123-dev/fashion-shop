@@ -231,6 +231,7 @@ common/
 │   └── id/                       IdGenerator
 ├── id/                           UuidV7IdGenerator (hiện thực IdGenerator, bean)
 ├── time/                         TimeConfig: bean Clock UTC
+├── cache/                        CacheConfig: @EnableCaching (Caffeine, cấu hình ở spring.cache; lát settings)
 ├── web/                          ProblemDetailsHandler, RequestIdFilter, ProblemDetailsFactory (dựng body lỗi, handler 401/403 dùng chung)
 │   └── restapi/                  StatusController, StatusResponse
 ├── security/                     SecurityConfig, SessionPrincipal, SessionPrincipalResolver, SessionWriter, xử lý 401/403
@@ -252,7 +253,7 @@ Các khối hạ tầng của `common` (`id`, `time`, `web`, …) không chia ba
 | Gói | Ai dùng | Ghi chú |
 |---|---|---|
 | `common.domain` | Mọi tầng của mọi module | Chỉ JDK và `org.jspecify` (ARCH-19). Giữ thật nhỏ: chỉ đưa vào kiểu mà **nhiều module** cần |
-| `common.id`, `common.time`, `common.web`, `common.security`, `common.messaging`, `common.revalidation` | Spring tự nạp; `infrastructure` dùng khi cần (VD `SessionPrincipal` trong controller) | `application` không dùng (luật 2) |
+| `common.id`, `common.time`, `common.cache`, `common.web`, `common.security`, `common.messaging`, `common.revalidation` | Spring tự nạp; `infrastructure` dùng khi cần (VD `SessionPrincipal` trong controller) | `application` không dùng (luật 2) |
 | `common.media`, `common.html` | `infrastructure.adapter` của catalog, content | Năng lực hạ tầng dùng chung, không phải module nghiệp vụ |
 
 Schema database `common` chứa bảng lịch sử Flyway, `event_publication` của Spring Modulith, `shedlock`, `media_upload`; migration ở `db/migration/common` (SRS-GEN-23). Tên schema trùng tên gói Java để khỏi phải nhớ hai tên.

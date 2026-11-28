@@ -69,6 +69,16 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-session-data-redis</artifactId>
         </dependency>
+        <!-- Cache trong bộ nhớ có thời hạn (cấu hình CFG- 30 giây, 01-quy-uoc-chung mục 9). Caffeine vì cache mặc định
+             của Spring không có thời hạn; phiên bản do Spring Boot quản lý -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-cache</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.github.ben-manes.caffeine</groupId>
+            <artifactId>caffeine</artifactId>
+        </dependency>
         <!-- Chỉ flyway-core thì Flyway không tự chạy (SRS-GEN-27) -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
