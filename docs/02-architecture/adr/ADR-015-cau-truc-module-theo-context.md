@@ -41,7 +41,7 @@ Chủ dự án chọn học theo cấu trúc của một dự án ERP chạy pro
 - Đường dẫn class dài hơn một cấp (`catalog.category.application.service`), đổi lại mỗi mảng nghiệp vụ có ranh giới riêng được test.
 - Nhiều lớp ánh xạ hơn: request → command (dữ liệu thô) → value object → … → view → response. Chấp nhận để chữ ký use case không lộ kiểu domain.
 - Sự kiện đi ngược chiều phụ thuộc không dùng được interface phía nghe nữa (domain không được phụ thuộc context khác). Phía phát tự chuyển tiếp bằng listener gọi use case của phía nghe (SRS-DEC-11 sửa).
-- Bốn ADR đã chấp nhận nhắc tới khuôn cũ hoặc tên cũ; quyết định của chúng không đổi, chỉ đọc tên gói theo khuôn mới:
+- Bốn ADR đã chấp nhận nhắc tới khuôn cũ hoặc tên cũ; quyết định của chúng không đổi, chỉ đổi tên gói, tên class. Đã sửa thẳng trong từng file, kèm ghi chú "cập nhật theo ADR-015" (28/11/2026):
   - ADR-001: "`shared` rất nhỏ" nay là `common.domain`; "giao tiếp qua gói `api`" nay là qua use case `driving` (và `dto`) của context.
   - ADR-004: "`ordering` gọi qua `inventory.api`" nay là gọi use case của `inventory.stock` qua adapter của ordering.
   - ADR-014: `adapter/out/persistence` nay là `infrastructure/persistence` (bản ghi, repository) và `infrastructure/adapter` (hiện thực port).
