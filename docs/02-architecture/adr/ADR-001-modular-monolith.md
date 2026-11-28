@@ -12,7 +12,7 @@ Hệ thống cần scale, dễ thêm tính năng và cho phép nhiều đội l�
 
 ## Quyết định
 
-Xây **một ứng dụng backend** (Spring Boot + Spring Modulith), chia thành các module theo bounded context: `catalog`, `inventory`, `cart`, `ordering`, `payment`, `customer`, `staff`, `content`, `settings`, `notification`, `audit`, `location`, cùng `shared` rất nhỏ. Module chỉ giao tiếp qua gói `api` hoặc sự kiện domain.
+Xây **một ứng dụng backend** (Spring Boot + Spring Modulith), chia thành các module theo bounded context: `catalog`, `inventory`, `cart`, `ordering`, `payment`, `customer`, `staff`, `content`, `settings`, `notification`, `audit`, `location`, cùng nền dùng chung `common` (`common.domain` là shared kernel rất nhỏ). Module chỉ giao tiếp qua use case `application.port.driving` và `application.dto` của context bên kia, hoặc sự kiện `domain.event` (cập nhật theo [ADR-015](ADR-015-cau-truc-module-theo-context.md)).
 
 ## Phương án đã cân nhắc
 
@@ -24,5 +24,5 @@ Xây **một ứng dụng backend** (Spring Boot + Spring Modulith), chia thành
 ## Hệ quả
 
 - Một lần build, một lần triển khai, giao dịch database cục bộ.
-- Ranh giới module phải được **kiểm tra tự động** ([ADR-002](ADR-002-hexagonal-va-kiem-tra-ranh-gioi.md)), nếu không sẽ thoái hoá thành "big ball of mud".
+- Ranh giới module phải được **kiểm tra tự động** ([ADR-015](ADR-015-cau-truc-module-theo-context.md), thay ADR-002), nếu không sẽ thoái hoá thành "big ball of mud".
 - Scale theo chiều ngang bằng cách chạy nhiều bản giống nhau. Khi một module cần tách riêng, ranh giới đã sẵn (SAD mục 9.3).

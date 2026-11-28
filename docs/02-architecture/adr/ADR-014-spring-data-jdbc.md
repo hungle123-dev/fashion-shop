@@ -8,11 +8,11 @@
 
 ## Bối cảnh
 
-SAD để ngỏ lựa chọn lớp lưu trữ (OPEN-3). Các yêu cầu ảnh hưởng: domain không phụ thuộc framework ([ADR-002](ADR-002-hexagonal-va-kiem-tra-ranh-gioi.md)), aggregate được nạp và lưu nguyên khối, câu lệnh cập nhật có điều kiện cho tồn kho và trạng thái ([ADR-004](ADR-004-giu-hang-bang-cap-nhat-co-dieu-kien.md)), bảng đọc cho danh sách sản phẩm.
+SAD để ngỏ lựa chọn lớp lưu trữ (OPEN-3). Các yêu cầu ảnh hưởng: domain không phụ thuộc framework ([ADR-015](ADR-015-cau-truc-module-theo-context.md), thay ADR-002), aggregate được nạp và lưu nguyên khối, câu lệnh cập nhật có điều kiện cho tồn kho và trạng thái ([ADR-004](ADR-004-giu-hang-bang-cap-nhat-co-dieu-kien.md)), bảng đọc cho danh sách sản phẩm.
 
 ## Quyết định
 
-- **Spring Data JDBC** cho repository của aggregate (`Order`, `Payment`, `Product`, `Customer`...). Lớp bản ghi lưu trữ nằm trong `adapter/out/persistence`, có mapper sang đối tượng domain.
+- **Spring Data JDBC** cho repository của aggregate (`Order`, `Payment`, `Product`, `Customer`...). Bản ghi lưu trữ và repository nằm trong `infrastructure/persistence/{entity,repository}`, mapper sang đối tượng domain ở `infrastructure/mapper`, hiện thực port ở `infrastructure/adapter` (cập nhật theo [ADR-015](ADR-015-cau-truc-module-theo-context.md)).
 - **`JdbcClient`** (SQL viết tay) cho: giữ hàng và điều chỉnh tồn kho, chuyển trạng thái có điều kiện, `FOR UPDATE SKIP LOCKED`, bảng đọc `listing_variant`, truy vấn lọc và đếm.
 - Không dùng JPA/Hibernate.
 

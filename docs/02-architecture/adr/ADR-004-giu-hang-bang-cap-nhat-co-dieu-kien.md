@@ -25,7 +25,7 @@ WHERE sku_id = :sku AND on_hand - reserved >= :qty;
 - Số dòng cập nhật = 0 nghĩa là dòng đó thiếu hàng. Chạy hết các dòng để gom đủ danh sách SKU thiếu cho khách, rồi rollback toàn bộ đơn.
 - Các SKU được cập nhật theo thứ tự mã cố định để tránh deadlock.
 - Thêm `CHECK (reserved >= 0 AND on_hand >= reserved)` làm lưới an toàn cuối.
-- `ordering` gọi qua `inventory.api`, chấp nhận dùng chung giao dịch (AR-1).
+- `ordering` gọi `ReserveStockUseCase` của `inventory.stock` (`application.port.driving`) qua adapter của chính ordering, chấp nhận dùng chung giao dịch (AR-1; cập nhật theo [ADR-015](ADR-015-cau-truc-module-theo-context.md)).
 
 ## Phương án đã cân nhắc
 

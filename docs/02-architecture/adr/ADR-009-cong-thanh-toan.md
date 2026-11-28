@@ -12,8 +12,8 @@ Chỉ dùng môi trường thử (CON-02). Cần test tự động các ca khó 
 
 ## Quyết định
 
-- Port `PaymentGateway` trong `payment`: tạo yêu cầu thanh toán, kiểm tra thông báo, truy vấn trạng thái, hoàn tiền.
-- Adapter `VnpaySandboxGateway` cho demo; adapter `FakeGateway` điều khiển được cho test và chạy cục bộ.
+- Port `PaymentGatewayPort` trong `payment.payment` (`application.port.driven`): tạo yêu cầu thanh toán, kiểm tra thông báo, truy vấn trạng thái, hoàn tiền.
+- Adapter `PaymentGatewayVnpayAdapter` (sandbox) cho demo; adapter `PaymentGatewayFakeAdapter` điều khiển được cho test và chạy cục bộ. Tên theo SRS 12 SRS-CODE-07 (cập nhật theo [ADR-015](ADR-015-cau-truc-module-theo-context.md)).
 - Kết quả từ IPN và từ tác vụ đối soát đi qua cùng một use case.
 - Thời hạn của URL thanh toán đặt bằng hạn giữ hàng của đơn, để giảm thanh toán đến muộn.
 - COD không đi qua port này và không tạo `Payment`.
