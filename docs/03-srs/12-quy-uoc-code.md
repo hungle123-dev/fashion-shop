@@ -278,6 +278,7 @@ Chữ ký tối thiểu, để mọi module dựa vào cùng một khuôn. Thêm
 | `ErrorCode` | Enum: `int httpStatus()`, `String title()`, đúng danh mục SRS-GEN mục 3.1. `type` của Problem Details = `https://fashionshop.local/errors/` + tên mã viết thường, `_` thành `-` (SRS-GEN mục 3) |
 | `DomainException` | `abstract class extends RuntimeException`: `protected DomainException(ErrorCode code, String detail)`, `ErrorCode code()`, `String detail()`, `DomainException withExtension(String name, Object value)`, `DomainException withFieldError(String field, ErrorCode code)` (cả hai trả `this`), `Map<String, Object> extensions()`, `List<FieldError> fieldErrors()`; `record FieldError(String field, ErrorCode code)` khớp `errors[]` (`field`, `code`) của SRS-GEN mục 3. Lỗi cần thêm dữ liệu theo dòng (VD `skuId`, `available` của `INSUFFICIENT_STOCK`) chốt ở lát ordering |
 | `Actor` | `record Actor(ActorType type, @Nullable UUID id)`; `ActorType` = `CUSTOMER`, `STAFF`, `SYSTEM`, `GATEWAY` |
+| `Money` | `record Money(long amount)`, đơn vị đồng, âm thì ném `IllegalArgumentException`. `static Money of(long)`, `boolean isGreaterThan(Money)`, `Money minus(Money)`. Phép tính khác thêm ở lát cần (FS-13a làm lần đầu) |
 
 `common.security` (hạ tầng, chỉ `infrastructure` dùng):
 
@@ -906,7 +907,7 @@ class CancelOrderService implements CancelOrderUseCase {
 }
 ```
 
-`OrderViews` là class tĩnh package-private trong `application.service`, đổi qua lại giữa dto và domain cho các service của context. Không đặt `from(Order)` trong `OrderView`, vì như vậy dto phụ thuộc domain (ARCH-12).
+`OrderViews` là class tĩnh package-private trong `application.service`, đổi qua lại giữa dto và domain cho các service của context. Không đặt `from(Order)` trong `OrderView`, vì như vậy dto phụ thuộc domain (ARCH-12). Phép đổi chỉ một service dùng (thường là Command → value object, vì mỗi Command chỉ một service nhận) để `private static` trong service đó; phép đổi nhiều service dùng (domain → `…View`, `viewerOf`) mới đưa vào `<Aggregate>Views`. Đọc chuỗi thô (enum, số tiền) là việc của value object (`parse`, `of`, SRS-CODE-11), không viết trong service.
 
 ### 14.4. Infrastructure phía vào
 
