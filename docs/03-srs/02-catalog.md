@@ -75,12 +75,15 @@ CREATE TABLE catalog.product (
   created_at          timestamptz   NOT NULL DEFAULT now(),
   updated_at          timestamptz   NOT NULL DEFAULT now()
 );
+CREATE INDEX ON catalog.product (primary_category_id);   -- khoá ngoại không tự có chỉ mục: SRS-CAT-14 kiểm "còn sản phẩm"
+CREATE INDEX ON catalog.product (size_chart_id);         -- SRS-CAT-18 kiểm "còn sản phẩm gắn"
 
 CREATE TABLE catalog.product_category (                -- danh mục phụ (RULE-CAT-01)
   product_id  uuid NOT NULL REFERENCES catalog.product(id) ON DELETE CASCADE,
   category_id uuid NOT NULL CONSTRAINT product_category_category_fk REFERENCES catalog.category(id),
   PRIMARY KEY (product_id, category_id)
 );
+CREATE INDEX ON catalog.product_category (category_id);  -- khoá chính bắt đầu bằng product_id, không dùng được khi tìm theo category_id
 
 CREATE TABLE catalog.variant (
   id               uuid         PRIMARY KEY,
@@ -105,6 +108,7 @@ CREATE TABLE catalog.variant_image (
   height      integer      NOT NULL,
   sort_order  integer      NOT NULL
 );
+CREATE INDEX ON catalog.variant_image (variant_id);
 
 CREATE TABLE catalog.sku (
   id          uuid        PRIMARY KEY,
