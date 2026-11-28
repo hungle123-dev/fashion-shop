@@ -126,6 +126,11 @@ class CreateProductServiceTest {
         }
 
         @Override
+        public boolean existsAny() {
+            return !added.isEmpty();
+        }
+
+        @Override
         public boolean isVariantCodeTaken(VariantCode code) {
             checkedCodes.add(code);
             return takenAnswers-- > 0;

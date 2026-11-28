@@ -168,7 +168,7 @@ catalog/category/
     ├── adapter/                  CategoryReadJdbcAdapter, CategoryPersistenceAdapter
     ├── mapper/                   CategoryMapper
     ├── event/                    (listener sự kiện, khi có)
-    ├── scheduler/                (tác vụ hẹn giờ, khi có)
+    ├── scheduler/                (tác vụ hẹn giờ, tác vụ lúc khởi động; khi có)
     └── config/                   (cấu hình của adapter, khi có)
 ```
 
@@ -195,7 +195,7 @@ catalog/category/
 | `infrastructure.adapter` | Hiện thực port `driven`: lưu trữ, truy vấn `JdbcClient`, gọi context khác, hệ thống ngoài (VNPay, SMTP) | Luật nghiệp vụ |
 | `infrastructure.mapper` | Đổi bản ghi ↔ domain | |
 | `infrastructure.event` | Listener sự kiện, gọi use case | Logic nghiệp vụ |
-| `infrastructure.scheduler` | Tác vụ `@Scheduled`, gọi use case | Logic nghiệp vụ |
+| `infrastructure.scheduler` | Tác vụ `@Scheduled` hoặc chạy một lần lúc khởi động (`ApplicationRunner`), gọi use case | Logic nghiệp vụ |
 | `infrastructure.config` | `@ConfigurationProperties` của adapter (VD thuộc tính VNPay) | |
 
 **SRS-CODE-02.** Không tạo gói ngoài danh sách trên: không `util`, `helper`, `common`, `impl` trong module (ARCH-14).
@@ -566,6 +566,8 @@ Listener `@EventListener` không được ghi vào `event_publication` và khôn
 Với `@ApplicationModuleListener`: idempotent theo SRS-GEN-17: thao tác không áp dụng được thì ghi log rồi return, **không** ném lỗi. Ném lỗi thì sự kiện bị đánh dấu thất bại và tác vụ gửi lại chạy lại nó nhiều lần, tới khi chạm `abandon-after-attempts` thì bỏ hẳn (SRS-GEN-18, ADR-005). Chỉ ném lỗi khi lỗi tạm thời và gửi lại có ích (VD mất kết nối cơ sở dữ liệu).
 
 **SRS-CODE-22. Tác vụ hẹn giờ** (`infrastructure.scheduler`): `@Scheduled` + khoá theo SRS-GEN-19, gọi use case. Lịch đặt trong `application.yml` (`fixedDelayString = "${shop.ordering.jobs.cancel-overdue.delay:20s}"`), không ghi cứng.
+
+Tác vụ chạy một lần lúc khởi động (VD nạp dữ liệu mẫu `SampleProductJob`, FS-13b) cũng ở gói này, hậu tố `Job`: hiện thực `ApplicationRunner` (không dùng `@EventListener`, ARCH-16 chỉ cho ở `infrastructure.event`). Như controller, nó là adapter phía vào nên chỉ gọi port `driving`, kể cả của context khác (luật 4).
 
 ---
 

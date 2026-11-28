@@ -37,9 +37,11 @@ backend/                  Spring Boot, Maven Wrapper
                           application/{port/driving,port/driven,service,dto}
                           infrastructure/{restapi,persistence,adapter,mapper,event,scheduler,config}
   src/main/resources/db/migration/<module>/   Migration Flyway theo module
+  src/main/resources/db/sample/, sample/      Dữ liệu mẫu, chỉ profile dev (compose bật sẵn)
 frontend/                 apps/storefront, apps/admin, packages/ui, packages/api-client
 infra/                    docker-compose.yml, nginx/, .env.example, certs/ (gitignored)
 scripts/new-module.py     Sinh khung module backend
+scripts/gen-sample-images.py   Vẽ ảnh mẫu vào storefront public/sample/ từ sample/catalog-products.json
 docs/                     00-discovery → 01-ba (BRD, user story) → 02-architecture (SAD, ADR) → 03-srs → 04-ke-hoach
 docs/04-ke-hoach/backlog.md   Backlog dạng Jira: mốc, story FS-xx, trạng thái
 LESSON.md                 Kiến thức "tại sao" (xem mục 8), chỉ ở local, không commit
@@ -131,4 +133,4 @@ Cách ghi:
 - Tài liệu đã duyệt: BRD, SAD 0.7, ADR-001..015 (ADR-015 khuôn A1A thay ADR-002), SRS 1.0 cùng SRS 12 bản 2.0 và SRS-DEC-17 (27/11/2026, sau bốn vòng rà soát).
 - **Code backend và toàn bộ migration đã xoá (27/11/2026)** để làm lại từ đầu theo khuôn A1A. Còn giữ `pom.xml`, `mvnw`, `Dockerfile`, `application.yml`; frontend giữ nguyên (menu danh mục gọi `GET /api/v1/categories/tree`). Code cũ xem ở commit `11f9e62` nếu cần tham khảo, không chép lại khuôn cũ.
 - Kế hoạch và thứ tự việc: [docs/04-ke-hoach/backlog.md](docs/04-ke-hoach/backlog.md) là nguồn chuẩn. Xong story thì cập nhật cột Trạng thái trong cùng commit với code.
-- Đã xong: FS-1 walking skeleton (`05b9ea0`), FS-2 chạy toàn hệ thống bằng compose qua `https://shop.localhost`, FS-10 lát C1 cây danh mục, FS-11 lát C2 `categories/resolve` và trang `/danh-muc/[...path]`, FS-12 `settings` đọc cấu hình `CFG-`. Tiếp theo: FS-13 mô hình sản phẩm.
+- Đã xong: FS-1 walking skeleton (`05b9ea0`), FS-2 chạy toàn hệ thống bằng compose qua `https://shop.localhost`, FS-10 lát C1 cây danh mục, FS-11 lát C2 `categories/resolve` và trang `/danh-muc/[...path]`, FS-12 `settings` đọc cấu hình `CFG-`, FS-13 mô hình sản phẩm và dữ liệu mẫu dev. Tiếp theo: FS-14 bảng đọc `listing_variant`.

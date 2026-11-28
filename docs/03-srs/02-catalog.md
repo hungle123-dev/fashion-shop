@@ -381,7 +381,7 @@ Quyền: `CATALOG_VIEW`, `CATALOG_MANAGE` (08-quan-tri). Mọi API sửa theo SR
 
 Lần đầu `ACTIVE`: đặt `launched_at = now()`, `ever_published = true`.
 
-**SRS-CAT-17. Xử lý ảnh tải lên** (do `common.media` hiện thực, SRS-GEN-25). `multipart/form-data`, một file, tối đa 10 MB. Chỉ nhận JPEG, PNG, WebP (kiểm tra theo nội dung file, không theo đuôi). Cạnh ngắn ≥ 800 px. Backend bỏ metadata EXIF, thu cạnh dài về tối đa 2400 px, lưu WebP chất lượng 85 vào lưu trữ S3 với khoá `products/<uuid>.webp`, trả `{ "uploadId", "url", "width", "height" }`. Gắn ảnh vào biến thể thì gọi `MediaStore.attach`; ảnh không được gắn trong 24 giờ thì bị xoá. Kích thước hiển thị theo màn hình do Next.js tối ưu (10-frontend).
+**SRS-CAT-17. Xử lý ảnh tải lên** (do `common.media` hiện thực, SRS-GEN-25). `multipart/form-data`, một file, tối đa 10 MB. Chỉ nhận JPEG, PNG, WebP (kiểm tra theo nội dung file, không theo đuôi). Cạnh ngắn ≥ 800 px. Backend bỏ metadata EXIF, thu cạnh dài về tối đa 2400 px, lưu WebP chất lượng 85 vào lưu trữ S3 với khoá `products/<uuid>.webp`, trả `{ "uploadId", "url", "width", "height" }`. Gắn ảnh vào biến thể thì gọi `MediaStore.attach`; ảnh không được gắn trong 24 giờ thì bị xoá. Kích thước hiển thị theo màn hình do Next.js tối ưu (10-frontend). Ảnh của dữ liệu mẫu dev (FS-13b) không qua kho ảnh: khoá có tiền tố `sample/` (`sample/<tên>-1.webp`) là file tĩnh của storefront, phục vụ tại `/sample/…`; nơi ghép URL ảnh (FS-14, FS-18) phải xử lý tiền tố này.
 
 **SRS-CAT-18. Bảng size.** `columns` 2 – 10 cột, `rows` 1 – 30 dòng, mỗi ô tối đa 30 ký tự. Xoá khi còn sản phẩm gắn → 409 `SIZE_CHART_IN_USE` (US-32 #2).
 

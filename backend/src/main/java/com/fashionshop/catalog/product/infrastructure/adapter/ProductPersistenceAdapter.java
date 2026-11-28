@@ -44,6 +44,11 @@ class ProductPersistenceAdapter implements ProductRepositoryPort {
     }
 
     @Override
+    public boolean existsAny() {
+        return repository.existsAny();
+    }
+
+    @Override
     public boolean isVariantCodeTaken(VariantCode code) {
         return repository.existsVariantCode(code.value());
     }

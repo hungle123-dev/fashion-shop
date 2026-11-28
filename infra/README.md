@@ -39,8 +39,17 @@ healthy (`depends_on: service_healthy`), nên thấy `nginx` chạy là backend 
 | `curl -o /dev/null -w "%{http_code}" https://admin.localhost/` | `200` | App admin |
 | `docker compose logs backend \| grep -E "WARN\|ERROR"` | Không có dòng nào | Khởi động sạch, Flyway chạy xong |
 
-Database mới chưa có danh mục nên menu hiện "Chưa có danh mục nào" (chưa có màn hình quản trị FS-44 và dữ liệu mẫu
-FS-13). Muốn thử menu thì thêm tay vài dòng `catalog.category` bằng `docker compose exec postgres psql -U shop -d shop`.
+Backend chạy profile `dev` (FS-13b): Flyway nạp thêm danh mục và bảng size mẫu (`backend/src/main/resources/db/sample/`),
+rồi `SampleProductJob` nạp 8 sản phẩm mẫu nếu DB chưa có sản phẩm nào; ảnh mẫu ở `https://shop.localhost/sample/…`.
+
+| Lệnh / thao tác | Kết quả đúng | Kiểm tra gì |
+|---|---|---|
+| `docker compose logs backend \| grep "sản phẩm mẫu"` | `Đã nạp 8 sản phẩm mẫu` (lần đầu) hoặc `bỏ qua` (lần sau) | Dữ liệu mẫu, không nạp trùng |
+| `curl -o /dev/null -w "%{http_code}" https://shop.localhost/sample/ao-thun-co-tron-den-1.webp` | `200` | Ảnh mẫu trong `public/` của storefront |
+
+Job lỗi giữa chừng thì xoá sản phẩm (`DELETE FROM catalog.product`, bảng con xoá theo) hoặc cả dữ liệu dev
+(`docker compose down -v`) rồi khởi động lại. DB đã chạy `dev` thì luôn chạy `dev`: bỏ profile, Flyway báo thiếu
+migration của `db/sample`.
 Menu và trang danh mục cache 60 giây (SRS-FE-05), nên sửa dữ liệu xong có thể phải chờ.
 
 ### Mã HTTP của trang danh mục (SRS-FE-24)
