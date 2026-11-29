@@ -236,6 +236,7 @@ common/
 │   └── restapi/                  StatusController, StatusResponse
 ├── security/                     SecurityConfig, SessionPrincipal, SessionPrincipalResolver, SessionWriter, xử lý 401/403
 ├── messaging/                    SpringDomainEventPublisher, EventRepublishJob (JOB-04), EventArchiveCleanupJob (JOB-08)
+├── scheduling/                   SchedulingConfig: @EnableScheduling, ShedLock (bảng common.shedlock, SRS-GEN-19)
 ├── revalidation/                 nghe CacheTagsChanged, gọi Storefront (SRS-GEN-30)
 ├── media/                        MediaStore, xử lý ảnh, MediaCleanupJob (JOB-07) (SRS-GEN-25)
 │   └── restapi/                  UploadController (POST /api/admin/v1/uploads/images)
@@ -253,7 +254,7 @@ Các khối hạ tầng của `common` (`id`, `time`, `web`, …) không chia ba
 | Gói | Ai dùng | Ghi chú |
 |---|---|---|
 | `common.domain` | Mọi tầng của mọi module | Chỉ JDK và `org.jspecify` (ARCH-19). Giữ thật nhỏ: chỉ đưa vào kiểu mà **nhiều module** cần |
-| `common.id`, `common.time`, `common.cache`, `common.web`, `common.security`, `common.messaging`, `common.revalidation` | Spring tự nạp; `infrastructure` dùng khi cần (VD `SessionPrincipal` trong controller) | `application` không dùng (luật 2) |
+| `common.id`, `common.time`, `common.cache`, `common.web`, `common.security`, `common.messaging`, `common.scheduling`, `common.revalidation` | Spring tự nạp; `infrastructure` dùng khi cần (VD `SessionPrincipal` trong controller) | `application` không dùng (luật 2) |
 | `common.media`, `common.html` | `infrastructure.adapter` của catalog, content | Năng lực hạ tầng dùng chung, không phải module nghiệp vụ |
 
 Schema database `common` chứa bảng lịch sử Flyway, `event_publication` của Spring Modulith, `shedlock`, `media_upload`; migration ở `db/migration/common` (SRS-GEN-23). Tên schema trùng tên gói Java để khỏi phải nhớ hai tên.
