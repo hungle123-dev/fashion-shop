@@ -1,0 +1,11 @@
+/* Tailwind CSS 4 (SRS 10 mục 1). Tự quét file trong app storefront; packages/ui nằm ngoài nên khai thêm. */
+@import "tailwindcss";
+@source "../../../../packages/ui/src";
+
+/* Viền focus rõ cho mọi phần tử bấm được (SRS-FE-02, WCAG 2.2 AA) */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--color-neutral-900);
+    outline-offset: 2px;
+  }
+}

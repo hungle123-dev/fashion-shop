@@ -82,10 +82,18 @@ Phần thay đổi liên tục trên trang có cache (tình trạng size, số m
 | `trang` | `page` | `trang=3` |
 | `q` | `q` | chỉ ở `/tim-kiem` |
 
-- Đổi bộ lọc: cập nhật URL (`router.replace`), về `trang=1`. Đổi sắp xếp giữ bộ lọc (US-03 #3). Nút "Xoá tất cả" bỏ mọi bộ lọc (US-02 #5).
+- Đổi bộ lọc hoặc cách sắp: cập nhật URL (`router.replace`), về `trang=1`. Đổi sắp xếp giữ bộ lọc (US-03 #3). Nút "Xoá tất cả" bỏ mọi bộ lọc, giữ cách sắp (US-02 #5).
 - Chia trang bằng **link số trang** (`<a href="?trang=3">`), 24 mục mỗi trang (US-05 #1). Bot đọc được từng trang (US-05 #3). Quay lại từ trang sản phẩm: trình duyệt tự giữ vị trí cuộn vì trang được render lại giống hệt (US-05 #2).
 - Lựa chọn có số đếm 0: hiện mờ, `aria-disabled` (US-02 #4).
 - Đầu trang có breadcrumb, mỗi cấp là link (US-01 #6), dữ liệu từ `categories/resolve`.
+- Giá trị URL lạ (`mau=xanh-la-cay`, `trang=0`, `gia=900-100`, quá 20 giá trị lặp) bị **bỏ qua**, không báo lỗi: khách vẫn thấy trang, chỉ thiếu bộ lọc đó; API không bao giờ nhận giá trị nó sẽ trả 400. `gia` cho phép bỏ trống một đầu (`gia=500000-`). Ghi URL theo thứ tự tham số cố định, bỏ giá trị mặc định (`sap-xep=moi-nhat`, `trang=1`). Ánh xạ nằm ở `apps/storefront/src/lib/listing-params.ts`.
+- **Bố cục bộ lọc** (bản tạm, theo khảo sát trang tham chiếu mục 2.3 "hiện các bộ lọc đang áp dụng, có nút xoá tất cả"; phần còn lại là đề xuất riêng, **chưa đối chiếu giao diện thật** vì trang tham chiếu chặn truy cập tự động; nâng cấp khi có ảnh chụp):
+  - Trên lưới: nút "Lọc & Sắp xếp (n)", các bộ lọc đang áp dụng dạng thẻ có × (bấm là bỏ ngay), "Xoá tất cả".
+  - Nút mở **ngăn kéo** (`<dialog>` bên phải, toàn màn hình ở điện thoại): Sắp xếp, Loại, Size (lưới ô), Màu (chấm màu kèm tên), Đối tượng, Khoảng giá (hai ô số, gợi ý từ `facets.price`; dễ dùng bằng bàn phím hơn thanh trượt). Mỗi nhóm gập/mở được.
+  - Chọn trong ngăn kéo là **bản nháp**, trang chưa đổi. Nút "Xem N sản phẩm" ở đáy áp dụng tất cả một lần (đổi URL). N và số đếm từng lựa chọn tính cho bản nháp: trình duyệt gọi `GET /api/v1/listings` (TanStack Query, chờ 250 ms sau lần chọn cuối). N = 0 thì nút bị vô hiệu.
+  - Lựa chọn là ô bấm hoặc checkbox, không phải link: link làm bot đi theo vô số tổ hợp lọc.
+- Đang chờ trang mới sau khi đổi bộ lọc: lưới mờ, `aria-busy` (`useTransition`), không dùng `loading.tsx` (SRS-FE-24).
+- Trang vượt quá số trang (link cũ): thông báo kèm link về trang 1, `noindex`, canonical về trang 1.
 - Ô tìm kiếm: không gửi khi rỗng hoặc chỉ khoảng trắng (US-04 #4), `maxlength=100` (US-04 #5). Không có kết quả: thông báo và danh mục gợi ý (US-04 #3).
 
 **SRS-FE-07. Chỉ mục và canonical** (US-46 #3):
