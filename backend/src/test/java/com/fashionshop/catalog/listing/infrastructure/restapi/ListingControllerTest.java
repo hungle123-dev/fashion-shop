@@ -53,6 +53,7 @@ class ListingControllerTest {
                 .should()
                 .listings(new ListingQuery(
                         "nam/giay",
+                        null,
                         List.of("M", "L"),
                         List.of("BLACK", "NAVY"),
                         500_000L,
@@ -112,11 +113,54 @@ class ListingControllerTest {
     }
 
     @Test
-    void thieu_category_path_tra_400() throws Exception {
+    void thieu_ca_category_path_lan_q_tra_400() throws Exception {
         mvc.perform(get("/api/v1/listings"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
-                .andExpect(jsonPath("$.errors[0].field").value("categoryPath"));
+                .andExpect(jsonPath("$.errors[0].field").value("scopePresent"));
+        then(listingQuery).should(never()).listings(any());
+    }
+
+    @Test
+    void US04_chi_co_q_thi_mac_dinh_sap_theo_do_giong() throws Exception {
+        given(listingQuery.listings(any())).willReturn(new ListingPageView(List.of(), 1, 24, 0, 0, NO_FACETS));
+
+        mvc.perform(get("/api/v1/listings").queryParam("q", "Áo thun")).andExpect(status().isOk());
+
+        then(listingQuery)
+                .should()
+                .listings(new ListingQuery(
+                        null, "Áo thun", List.of(), List.of(), null, null, List.of(), List.of(), "RELEVANCE", 1, 24));
+    }
+
+    @Test
+    void co_q_van_chon_duoc_cach_sap_khac() throws Exception {
+        given(listingQuery.listings(any())).willReturn(new ListingPageView(List.of(), 1, 24, 0, 0, NO_FACETS));
+
+        mvc.perform(get("/api/v1/listings?category_path=nam&q=giay&sort=PRICE_ASC"))
+                .andExpect(status().isOk());
+
+        then(listingQuery)
+                .should()
+                .listings(new ListingQuery(
+                        "nam", "giay", List.of(), List.of(), null, null, List.of(), List.of(), "PRICE_ASC", 1, 24));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "   ", "\u0301"})
+    void US04_AC4_q_rong_sau_chuan_hoa_tra_400(String q) throws Exception {
+        mvc.perform(get("/api/v1/listings").queryParam("q", q))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.errors[0].field").value("keywordValid"));
+        then(listingQuery).should(never()).listings(any());
+    }
+
+    @Test
+    void sap_theo_do_giong_ma_khong_co_q_tra_400() throws Exception {
+        mvc.perform(get("/api/v1/listings?category_path=nam&sort=RELEVANCE"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("sortValid"));
         then(listingQuery).should(never()).listings(any());
     }
 

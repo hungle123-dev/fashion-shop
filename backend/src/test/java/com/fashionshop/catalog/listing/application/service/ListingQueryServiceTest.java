@@ -17,7 +17,9 @@ import com.fashionshop.catalog.listing.domain.valueobject.ListingCriteria;
 import com.fashionshop.catalog.listing.domain.valueobject.ListingFacetCounts;
 import com.fashionshop.catalog.listing.domain.valueobject.ListingPage;
 import com.fashionshop.catalog.listing.domain.valueobject.PriceRange;
+import com.fashionshop.catalog.listing.domain.valueobject.SearchTerms;
 import com.fashionshop.common.domain.error.ErrorCode;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -42,8 +44,13 @@ class ListingQueryServiceTest {
             2);
 
     private final FakeListing listing = new FakeListing();
-    private final ListingQueryService service =
-            new ListingQueryService(path -> path.equals("nam") ? Optional.of(NAM_SCOPE) : Optional.empty(), listing);
+    private final List<String> scopeLookups = new ArrayList<>();
+    private final ListingQueryService service = new ListingQueryService(
+            path -> {
+                scopeLookups.add(path);
+                return path.equals("nam") ? Optional.of(NAM_SCOPE) : Optional.empty();
+            },
+            listing);
 
     @Test
     void US01_AC3_danh_muc_khong_co_hoac_dang_an_thi_404() {
@@ -112,9 +119,49 @@ class ListingQueryServiceTest {
         assertThat(view.facets().price()).isEqualTo(new ListingPageView.PriceRangeView(100_000, 900_000));
     }
 
+    @Test
+    void US04_tim_khong_kem_danh_muc_khong_hoi_danh_muc_facet_danh_muc_con_rong() {
+        listing.counts = new ListingFacetCounts(Map.of(), List.of(), Map.of(), Map.of(), Map.of(NAM_GIAY, 1L), null);
+
+        ListingPageView view = service.listings(search(null, "  Áo THUN ", "RELEVANCE"));
+
+        assertThat(scopeLookups).isEmpty();
+        assertThat(listing.criteria.categoryId()).isNull();
+        assertThat(listing.criteria.terms()).isEqualTo(new SearchTerms(List.of("ao", "thun")));
+        assertThat(listing.criteria.subcategoryIds()).isEmpty();
+        assertThat(listing.sort).isEqualTo(ListingSort.RELEVANCE);
+        assertThat(view.facets().subcategory()).isEmpty();
+    }
+
+    @Test
+    void tim_trong_danh_muc_van_404_khi_danh_muc_khong_co() {
+        assertThatThrownBy(() -> service.listings(search("nu", "ao", "NEWEST")))
+                .isInstanceOf(ListingCategoryNotFoundException.class);
+    }
+
+    @Test
+    void tim_trong_danh_muc_giu_ca_danh_muc_va_tu_khoa() {
+        service.listings(search("nam", "giày", "PRICE_ASC"));
+
+        assertThat(listing.criteria.categoryId()).isEqualTo(NAM);
+        assertThat(listing.criteria.terms()).isEqualTo(new SearchTerms(List.of("giay")));
+        assertThat(listing.criteria.subcategoryIds()).containsExactly(NAM_GIAY);
+    }
+
+    @Test
+    void sap_theo_do_giong_ma_khong_co_tu_khoa_la_loi_lap_trinh() {
+        assertThatThrownBy(() -> service.listings(query("nam", List.of(), List.of(), "RELEVANCE", 1, 24)))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
     private static ListingQuery query(
             String path, List<String> colors, List<String> subcategories, String sort, int page, int perPage) {
-        return new ListingQuery(path, List.of(), colors, null, null, List.of(), subcategories, sort, page, perPage);
+        return new ListingQuery(
+                path, null, List.of(), colors, null, null, List.of(), subcategories, sort, page, perPage);
+    }
+
+    private static ListingQuery search(@Nullable String path, String q, String sort) {
+        return new ListingQuery(path, q, List.of(), List.of(), null, null, List.of(), List.of("giay"), sort, 1, 24);
     }
 
     /** Bảng đọc giả: ghi lại tham số nhận được, trả dữ liệu đặt sẵn. */

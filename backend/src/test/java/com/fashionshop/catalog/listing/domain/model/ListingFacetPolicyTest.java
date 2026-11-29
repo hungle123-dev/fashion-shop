@@ -72,6 +72,15 @@ class ListingFacetPolicyTest {
     }
 
     @Test
+    void tim_kiem_khong_kem_danh_muc_thi_facet_danh_muc_con_rong() {
+        ListingFacets facets =
+                new ListingFacetPolicy(null).facets(counts(Map.of("BLACK", 1L), Map.of(), Map.of(NAM_GIAY, 5L)));
+
+        assertThat(facets.subcategory()).isEmpty();
+        assertThat(facets.color()).containsExactly(new Value("BLACK", "Đen", 1));
+    }
+
+    @Test
     void khoang_gia_chuyen_nguyen_null_khi_khong_co_dong() {
         assertThat(policy.facets(counts(Map.of(), Map.of(), Map.of())).price()).isNull();
         assertThat(policy.facets(new ListingFacetCounts(

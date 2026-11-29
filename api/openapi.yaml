@@ -74,9 +74,10 @@ paths:
   /api/v1/listings:
     get:
       operationId: getListings
-      summary: Danh sách sản phẩm theo danh mục, có lọc, sắp xếp, chia trang (SRS-CAT-11)
+      summary: Danh sách sản phẩm theo danh mục hoặc từ khoá, có lọc, sắp xếp, chia trang (SRS-CAT-11, 12)
       description: |
         Mỗi màu đang bán một thẻ (US-01 #4). Gồm sản phẩm của danh mục và mọi danh mục con (US-01 #2).
+        Cần ít nhất một trong category_path, q. Có q thì chỉ lấy thẻ khớp mọi từ của từ khoá, và facet tính trong các thẻ đó (SRS-CAT-12).
         Giữa các nhóm lọc là "và", trong một nhóm là "hoặc" (US-02 #2, #3).
         Giá trị sai định dạng → 400 VALIDATION_FAILED; frontend tự bỏ giá trị lạ khi đọc URL của khách.
         Trang vượt quá totalPages → 200 với items rỗng (vẫn có totalItems, facets).
@@ -85,9 +86,14 @@ paths:
       parameters:
         - name: category_path
           in: query
-          required: true
-          description: Path trần của danh mục đang xem. Thiếu → 400; sai định dạng, không có, đang ẩn → 404
+          description: Path trần của danh mục đang xem. Không có thì tìm trên mọi danh mục (cần q). Sai định dạng, không có, đang ẩn → 404
           schema: { type: string, example: nam/giay }
+        - name: q
+          in: query
+          description: |
+            Từ khoá (US-04). Không phân biệt hoa thường và dấu; chỉ dùng 100 ký tự đầu, tối đa 8 từ.
+            Rỗng sau khi bỏ khoảng trắng và dấu → 400.
+          schema: { type: string, example: ao thun }
         - name: size
           in: query
           description: Lặp được, tối đa 20 giá trị. Thẻ có ít nhất một size đã chọn còn hàng (US-02 #1)
@@ -127,7 +133,7 @@ paths:
               $ref: '#/components/schemas/GenderFilter'
         - name: subcategory
           in: query
-          description: Lặp được. Slug danh mục con trực tiếp của category_path; slug không phải con trực tiếp đang hiển thị thì bị bỏ qua
+          description: Lặp được. Slug danh mục con trực tiếp của category_path; slug không phải con trực tiếp đang hiển thị, hoặc không có category_path, thì bị bỏ qua
           style: form
           explode: true
           schema:
@@ -136,11 +142,12 @@ paths:
             items: { type: string, minLength: 1, maxLength: 100, example: chay-bo }
         - name: sort
           in: query
-          description: Mặc định NEWEST (US-03 #1). Thứ tự phụ launched_at giảm dần, rồi variant_id (US-03 #2)
+          description: |
+            Mặc định RELEVANCE khi có q (độ giống với từ khoá, SRS-CAT-12), NEWEST khi không (US-03 #1).
+            RELEVANCE không có q → 400. Thứ tự phụ launched_at giảm dần, rồi variant_id (US-03 #2)
           schema:
             type: string
-            enum: [NEWEST, PRICE_ASC, PRICE_DESC]
-            default: NEWEST
+            enum: [NEWEST, PRICE_ASC, PRICE_DESC, RELEVANCE]
         - name: page
           in: query
           description: Bắt đầu từ 1 (SRS 01 mục 2)
@@ -156,7 +163,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ListingPage'
         '400':
-          description: Thiếu category_path hoặc tham số sai định dạng (VALIDATION_FAILED)
+          description: Thiếu cả category_path lẫn q, q rỗng, RELEVANCE không có q, hoặc tham số sai định dạng (VALIDATION_FAILED)
           content:
             application/problem+json:
               schema:
