@@ -15,6 +15,7 @@ import com.fashionshop.catalog.product.domain.event.SkuCreated;
 import com.fashionshop.catalog.product.domain.exception.InvalidProductDataException;
 import com.fashionshop.catalog.product.domain.model.Product;
 import com.fashionshop.catalog.product.domain.valueobject.ProductId;
+import com.fashionshop.catalog.product.domain.valueobject.SkuId;
 import com.fashionshop.catalog.product.domain.valueobject.VariantCode;
 import com.fashionshop.catalog.product.fixtures.ProductFixtures.SequenceIds;
 import com.fashionshop.common.domain.event.DomainEvent;
@@ -127,6 +128,16 @@ class CreateProductServiceTest {
 
         @Override
         public List<Product> findAll() {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public List<Product> findBySkuIds(Set<SkuId> skuIds) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public List<SkuId> findAllSkuIds() {
             throw new UnsupportedOperationException();
         }
 

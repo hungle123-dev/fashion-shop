@@ -3,11 +3,14 @@ package com.fashionshop.catalog.product.infrastructure.adapter;
 import com.fashionshop.catalog.product.application.port.driven.ProductRepositoryPort;
 import com.fashionshop.catalog.product.domain.model.Product;
 import com.fashionshop.catalog.product.domain.valueobject.ProductId;
+import com.fashionshop.catalog.product.domain.valueobject.SkuId;
 import com.fashionshop.catalog.product.domain.valueobject.VariantCode;
 import com.fashionshop.catalog.product.infrastructure.mapper.ProductMapper;
 import com.fashionshop.catalog.product.infrastructure.persistence.repository.ProductJdbcRepository;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 import org.springframework.data.jdbc.core.JdbcAggregateTemplate;
 import org.springframework.stereotype.Component;
 
@@ -47,6 +50,23 @@ class ProductPersistenceAdapter implements ProductRepositoryPort {
     @Override
     public List<Product> findAll() {
         return repository.findAll().stream().map(ProductMapper::toDomain).toList();
+    }
+
+    @Override
+    public List<Product> findBySkuIds(Set<SkuId> skuIds) {
+        if (skuIds.isEmpty()) {
+            return List.of();
+        }
+        List<UUID> productIds = repository.findProductIdsBySkuIds(
+                skuIds.stream().map(SkuId::value).toList());
+        return repository.findAllById(productIds).stream()
+                .map(ProductMapper::toDomain)
+                .toList();
+    }
+
+    @Override
+    public List<SkuId> findAllSkuIds() {
+        return repository.findAllSkuIds().stream().map(SkuId::new).toList();
     }
 
     @Override

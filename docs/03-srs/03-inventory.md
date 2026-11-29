@@ -116,7 +116,7 @@ Lệnh mang `orderId`, `orderNumber`, `actor` (`common.domain` `Actor`) và danh
 { "items": [ { "skuId": "…", "status": "LOW_STOCK" }, { "skuId": "…", "status": "OUT_OF_STOCK" } ] }
 ```
 
-Không trả số lượng chính xác ra API này. SKU không tồn tại bị bỏ qua.
+Không trả số lượng chính xác ra API này. SKU không tồn tại bị bỏ qua: inventory không gọi catalog cho API này, nên "không tồn tại" nghĩa là chưa có dòng `stock_item`; frontend coi SKU vắng mặt là hết hàng (SRS-INV-02). Thiếu `sku_id`, quá 50 hay không phải UUID → 400 `VALIDATION_FAILED`; `sku_id` trùng được gộp, kết quả theo thứ tự gửi lên. Header `Cache-Control: no-store`.
 
 > Trang sản phẩm có danh sách `skuId` từ catalog nên gọi thẳng API này. Catalog không gọi inventory (tránh vòng phụ thuộc, xem 02-catalog SRS-CAT-10).
 
@@ -136,7 +136,7 @@ Quyền: `INVENTORY_VIEW` (xem), `INVENTORY_ADJUST` (sửa). Xem 08-quan-tri.
 
 **SRS-INV-10. Phát lại trạng thái.** `POST /api/admin/v1/stock/status-broadcast` (quyền `INVENTORY_ADJUST`): phát `StockStatusChanged` cho **mọi** SKU theo trạng thái hiện tại, theo lô 500. Dùng khi dựng lại bảng đọc của catalog.
 
-**SRS-INV-07. Điều chỉnh** (US-33). Request:
+**SRS-INV-07. Điều chỉnh** (US-33). Use case `AdjustStockUseCase` có từ FS-17 (dữ liệu mẫu dev nhập hàng qua nó); API quản trị và `StockAdjusted` thêm ở FS-49. Trước câu cập nhật, khoá dòng (`SELECT … FOR UPDATE`) để biết tồn ngay trước khi đổi, cần cho việc xét qua mốc 0 (SRS-INV-06). Request:
 
 ```json
 { "mode": "DELTA", "quantity": 5, "reasonCode": "PURCHASE", "note": "Lô 12/2026" }

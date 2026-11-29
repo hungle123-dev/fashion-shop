@@ -13,7 +13,7 @@ public record VariantView(
         long price,
         @Nullable Long compareAtPrice,
         int discountPercent,
-        List<SkuView> skus) {
+        List<VariantSkuView> skus) {
 
     public VariantView {
         skus = List.copyOf(skus);

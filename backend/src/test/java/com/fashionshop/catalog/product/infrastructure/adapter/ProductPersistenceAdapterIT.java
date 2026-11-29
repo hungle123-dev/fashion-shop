@@ -17,6 +17,7 @@ import com.fashionshop.catalog.product.domain.valueobject.CategoryId;
 import com.fashionshop.catalog.product.domain.valueobject.ProductDetails;
 import com.fashionshop.catalog.product.domain.valueobject.ProductId;
 import com.fashionshop.catalog.product.domain.valueobject.SizeChartId;
+import com.fashionshop.catalog.product.domain.valueobject.SkuId;
 import com.fashionshop.catalog.product.domain.valueobject.VariantCode;
 import com.fashionshop.catalog.product.fixtures.ProductFixtures;
 import com.fashionshop.catalog.product.fixtures.ProductFixtures.SequenceIds;
@@ -136,6 +137,18 @@ class ProductPersistenceAdapterIT {
         adapter.add(aDraftProduct(ids));
 
         assertThat(adapter.existsAny()).isTrue();
+    }
+
+    @Test
+    void tim_san_pham_theo_sku() {
+        Product product = aDraftProduct(ids);
+        adapter.add(product);
+        SkuId m = product.variants().getFirst().skus().get(1).id();
+
+        assertThat(adapter.findBySkuIds(Set.of(m, new SkuId(uuid(404)))))
+                .extracting(Product::id)
+                .containsExactly(product.id());
+        assertThat(adapter.findBySkuIds(Set.of(new SkuId(uuid(404))))).isEmpty();
     }
 
     @Test
