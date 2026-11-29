@@ -8,6 +8,7 @@ import static com.fashionshop.catalog.listing.fixtures.ListingFixtures.variantId
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fashionshop.TestcontainersConfiguration;
+import com.fashionshop.catalog.listing.domain.valueobject.ListingSizes;
 import com.fashionshop.catalog.listing.domain.valueobject.ListingVariant;
 import com.fashionshop.catalog.listing.domain.valueobject.ProductId;
 import com.fashionshop.catalog.listing.domain.valueobject.SearchText;
@@ -34,12 +35,30 @@ class ListingVariantJdbcAdapterIT {
     }
 
     @Test
-    void ghi_roi_doc_lai_mang_size_con_hang() {
-        adapter.replaceAll(List.of(row(variantId(1), List.of("S", "M")), row(variantId(2), List.of())));
+    void SRS_CAT_10_size_con_hang_doc_tu_bang_trang_thai_ton() {
+        state(uuid(11), variantId(1), "S", true);
+        state(uuid(12), variantId(1), "M", true);
+        state(uuid(13), variantId(1), "L", false);
+        state(uuid(21), variantId(2), "S", false);
 
         Map<VariantId, List<String>> sizes = adapter.lockAndFindInStockSizes();
 
-        assertThat(sizes).containsOnly(Map.entry(variantId(1), List.of("S", "M")), Map.entry(variantId(2), List.of()));
+        assertThat(sizes).containsOnlyKeys(variantId(1));
+        assertThat(sizes.get(variantId(1))).containsExactlyInAnyOrder("S", "M");
+    }
+
+    @Test
+    void doc_va_ghi_size_con_hang_cua_mot_bien_the() {
+        adapter.replaceAll(List.of(row(variantId(1), List.of("M"))));
+
+        assertThat(adapter.findSizes(variantId(1)))
+                .contains(new ListingSizes("x2a2b3", List.of("S", "M", "L"), List.of("M")));
+        assertThat(adapter.findSizes(variantId(2))).isEmpty();
+
+        adapter.lockForStockUpdate();
+        adapter.updateInStockSizes(variantId(1), List.of("S", "L"));
+
+        assertThat(adapter.findSizes(variantId(1)).orElseThrow().inStockSizes()).containsExactly("S", "L");
     }
 
     @Test
@@ -66,7 +85,10 @@ class ListingVariantJdbcAdapterIT {
 
         adapter.replaceAll(List.of(row(variantId(2), List.of("L"))));
 
-        assertThat(adapter.lockAndFindInStockSizes()).containsOnly(Map.entry(variantId(2), List.of("L")));
+        assertThat(jdbc.sql("SELECT variant_id FROM catalog.listing_variant")
+                        .query(UUID.class)
+                        .list())
+                .containsExactly(variantId(2).value());
     }
 
     @Test
@@ -77,6 +99,17 @@ class ListingVariantJdbcAdapterIT {
                         .query(Long.class)
                         .single())
                 .isEqualTo(1);
+    }
+
+    private void state(UUID skuId, VariantId variantId, String size, boolean inStock) {
+        jdbc.sql("""
+                        INSERT INTO catalog.sku_stock_state (sku_id, variant_id, size_label, in_stock, stock_version, updated_at)
+                        VALUES (:sku, :variant, :size, :inStock, 1, now())""")
+                .param("sku", skuId)
+                .param("variant", variantId.value())
+                .param("size", size)
+                .param("inStock", inStock)
+                .update();
     }
 
     private static ListingVariant row(VariantId id, List<String> inStockSizes) {

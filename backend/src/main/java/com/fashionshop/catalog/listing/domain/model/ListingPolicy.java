@@ -33,9 +33,9 @@ public final class ListingPolicy {
     }
 
     /**
-     * @param storedInStockSizes size còn hàng đang lưu trong bảng đọc, theo biến thể. Dựng lại <b>giữ nguyên</b> giá
-     *     trị này (SRS-CAT-10) vì nó đến từ inventory, không có trong dữ liệu catalog. Biến thể chưa có dòng thì rỗng:
-     *     SKU mới có tồn kho 0 cho tới khi nhập hàng.
+     * @param storedInStockSizes size còn hàng theo biến thể, đọc từ {@code sku_stock_state} (SRS-CAT-10): trạng thái
+     *     đến từ inventory, không có trong dữ liệu catalog. Biến thể chưa có trạng thái nào thì rỗng: SKU mới có tồn
+     *     kho 0 cho tới khi nhập hàng.
      * @return rỗng nếu sản phẩm không có biến thể hiển thị nào
      */
     public List<ListingVariant> rowsFor(ProductSnapshot product, Map<VariantId, List<String>> storedInStockSizes) {

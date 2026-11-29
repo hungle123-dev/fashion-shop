@@ -2,6 +2,7 @@ package com.fashionshop.catalog.listing.infrastructure.adapter;
 
 import com.fashionshop.catalog.listing.application.port.driven.ListingVariantPort;
 import com.fashionshop.catalog.listing.domain.valueobject.CategoryId;
+import com.fashionshop.catalog.listing.domain.valueobject.ListingSizes;
 import com.fashionshop.catalog.listing.domain.valueobject.ListingVariant;
 import com.fashionshop.catalog.listing.domain.valueobject.VariantId;
 import java.sql.Array;
@@ -10,6 +11,7 @@ import java.time.ZoneOffset;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -50,12 +52,11 @@ class ListingVariantJdbcAdapter implements ListingVariantPort {
     public Map<VariantId, List<String>> lockAndFindInStockSizes() {
         jdbc.sql(LOCK).update();
         Map<VariantId, List<String>> sizes = new HashMap<>();
-        jdbc.sql("SELECT variant_id, in_stock_sizes FROM catalog.listing_variant")
-                .query(row -> {
-                    sizes.put(
-                            new VariantId(row.getObject("variant_id", UUID.class)),
-                            toList(row.getArray("in_stock_sizes")));
-                });
+        jdbc.sql("""
+                        SELECT variant_id, array_agg(size_label) AS sizes FROM catalog.sku_stock_state
+                        WHERE in_stock GROUP BY variant_id""").query(row -> {
+            sizes.put(new VariantId(row.getObject("variant_id", UUID.class)), toList(row.getArray("sizes")));
+        });
         return sizes;
     }
 
@@ -86,6 +87,32 @@ class ListingVariantJdbcAdapter implements ListingVariantPort {
                     .param("searchText", row.searchText().value())
                     .update();
         }
+    }
+
+    @Override
+    public void lockForStockUpdate() {
+        jdbc.sql("LOCK TABLE catalog.listing_variant IN ROW EXCLUSIVE MODE").update();
+    }
+
+    @Override
+    public Optional<ListingSizes> findSizes(VariantId variantId) {
+        return jdbc.sql("""
+                        SELECT variant_code, sizes, in_stock_sizes FROM catalog.listing_variant
+                        WHERE variant_id = :variantId FOR UPDATE""")
+                .param("variantId", variantId.value())
+                .query((row, n) -> new ListingSizes(
+                        row.getString("variant_code"),
+                        toList(row.getArray("sizes")),
+                        toList(row.getArray("in_stock_sizes"))))
+                .optional();
+    }
+
+    @Override
+    public void updateInStockSizes(VariantId variantId, List<String> inStockSizes) {
+        jdbc.sql("UPDATE catalog.listing_variant SET in_stock_sizes = CAST(:sizes AS text[]) WHERE variant_id = :id")
+                .param("id", variantId.value())
+                .param("sizes", inStockSizes.toArray(String[]::new))
+                .update();
     }
 
     private static String[] toTextArray(List<CategoryId> ids) {
