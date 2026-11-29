@@ -32,17 +32,19 @@ export async function CategoryMenu() {
 
   return (
     <nav aria-label="Danh mục">
-      <CategoryList nodes={tree} />
+      <CategoryList nodes={tree} root />
     </nav>
   );
 }
 
-function CategoryList({ nodes }: { nodes: CategoryNode[] }) {
+function CategoryList({ nodes, root = false }: { nodes: CategoryNode[]; root?: boolean }) {
   return (
-    <ul>
+    <ul className={root ? "flex flex-wrap gap-x-8 gap-y-3" : "mt-1 ml-3 space-y-1 text-sm text-neutral-600"}>
       {nodes.map((node) => (
         <li key={node.id}>
-          <Link href={categoryHref(node.path)}>{node.name}</Link>
+          <Link href={categoryHref(node.path)} className={root ? "font-semibold" : "hover:underline"}>
+            {node.name}
+          </Link>
           {node.children.length > 0 && <CategoryList nodes={node.children} />}
         </li>
       ))}

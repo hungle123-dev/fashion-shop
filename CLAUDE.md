@@ -66,7 +66,7 @@ Thứ tự đọc khi làm một tính năng: **SRS của module** (`docs/03-srs
 ./mvnw clean ...                    # khi lỗi nhắc tới class/migration đã xoá (file cũ trong target/)
 
 # Frontend (chạy trong frontend/)
-pnpm install && pnpm typecheck && pnpm build
+pnpm install && pnpm typecheck && pnpm test && pnpm build
 pnpm gen:api                        # sinh lại kiểu TS sau khi sửa api/openapi.yaml
 
 # Toàn hệ thống (chạy trong infra/)
@@ -133,4 +133,4 @@ Cách ghi:
 - Tài liệu đã duyệt: BRD, SAD 0.7, ADR-001..015 (ADR-015 khuôn A1A thay ADR-002), SRS 1.0 cùng SRS 12 bản 2.0 và SRS-DEC-17 (27/11/2026, sau bốn vòng rà soát).
 - **Code backend và toàn bộ migration đã xoá (27/11/2026)** để làm lại từ đầu theo khuôn A1A. Còn giữ `pom.xml`, `mvnw`, `Dockerfile`, `application.yml`; frontend giữ nguyên (menu danh mục gọi `GET /api/v1/categories/tree`). Code cũ xem ở commit `11f9e62` nếu cần tham khảo, không chép lại khuôn cũ.
 - Kế hoạch và thứ tự việc: [docs/04-ke-hoach/backlog.md](docs/04-ke-hoach/backlog.md) là nguồn chuẩn. Xong story thì cập nhật cột Trạng thái trong cùng commit với code.
-- Đã xong: FS-1 walking skeleton (`05b9ea0`), FS-2 chạy toàn hệ thống bằng compose qua `https://shop.localhost`, FS-10 lát C1 cây danh mục, FS-11 lát C2 `categories/resolve` và trang `/danh-muc/[...path]`, FS-12 `settings` đọc cấu hình `CFG-`, FS-13 mô hình sản phẩm và dữ liệu mẫu dev, FS-14 bảng đọc `listing_variant` (context `catalog.listing`), FS-15a API `GET /api/v1/listings` (lọc, sắp xếp, chia trang, facet). Tiếp theo: FS-15b trang danh mục Storefront dùng API danh sách.
+- Đã xong: FS-1 walking skeleton (`05b9ea0`), FS-2 chạy toàn hệ thống bằng compose qua `https://shop.localhost`, FS-10 lát C1 cây danh mục, FS-11 lát C2 `categories/resolve` và trang `/danh-muc/[...path]`, FS-12 `settings` đọc cấu hình `CFG-`, FS-13 mô hình sản phẩm và dữ liệu mẫu dev, FS-14 bảng đọc `listing_variant` (context `catalog.listing`), FS-15 danh sách theo danh mục (API `GET /api/v1/listings` có facet, trang `/danh-muc/[...path]` có lọc, sắp xếp, phân trang). Tiếp theo: FS-16 tìm kiếm.

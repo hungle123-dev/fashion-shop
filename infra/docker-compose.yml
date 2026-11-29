@@ -21,6 +21,7 @@ services:
     build: { context: ../frontend, args: { APP: storefront } }
     environment:
       API_INTERNAL_URL: http://backend:8080
+      SITE_URL: https://shop.localhost
       REVALIDATE_SECRET: ${REVALIDATE_SECRET:?đặt trong infra/.env}
 
   admin:
