@@ -89,10 +89,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/stock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Tình trạng còn hàng của các SKU (SRS-INV-05)
+         * @description Cho trang sản phẩm chọn size. Chỉ trả trạng thái, không trả số lượng. SKU trùng được gộp; SKU chưa có dòng tồn kho bị bỏ khỏi kết quả, frontend coi là hết hàng (SRS-INV-02). Không cache (Cache-Control: no-store).
+         */
+        get: operations["getStockStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * @description Trạng thái hiển thị (SRS-INV-04). LOW_STOCK khi còn từ 1 tới CFG-INV-LOW-STOCK món
+         * @enum {string}
+         */
+        StockStatus: "OUT_OF_STOCK" | "LOW_STOCK" | "IN_STOCK";
+        StockStatusList: {
+            items: {
+                /** Format: uuid */
+                skuId: string;
+                status: components["schemas"]["StockStatus"];
+            }[];
+        };
         /**
          * @description 14 nhóm màu (SRS-CAT-03)
          * @enum {string}
@@ -424,6 +456,39 @@ export interface operations {
             };
             /** @description Không có danh mục hiển thị ở path này (NOT_FOUND) */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getStockStatus: {
+        parameters: {
+            query: {
+                /** @description Lặp tham số cho nhiều SKU, tối đa 50 */
+                sku_id: string[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Trạng thái theo thứ tự gửi lên */
+            200: {
+                headers: {
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockStatusList"];
+                };
+            };
+            /** @description Thiếu sku_id, quá 50 giá trị, hoặc không phải UUID (VALIDATION_FAILED) */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };

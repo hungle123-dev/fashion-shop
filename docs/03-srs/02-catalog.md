@@ -362,7 +362,8 @@ Giới hạn số giá trị lặp để một URL bịa không dựng được 
 
 | Use case (`catalog.product`) | Gọi bởi | Trả về |
 |---|---|---|
-| `SkuQueryUseCase.skus(Collection<UUID> skuIds)` → `Map<UUID, SkuView>` | cart, ordering, inventory (admin) | `skuCode`, `size`, `variantCode`, `productName`, `colorName`, `imageUrl`, `productUrl`, `price`, `purchasable` |
+| `SkuQueryUseCase.skus(Collection<UUID> skuIds)` → `Map<UUID, SkuView>` | cart, ordering, inventory, listing | `skuId`, `skuCode`, `size`, `variantId`, `variantCode`, `productName`, `colorName`, `imageUrl`, `productUrl`, `price`, `purchasable` (sản phẩm và biến thể cùng `ACTIVE`). SKU không có thì không có trong kết quả, không ném lỗi |
+| `SkuQueryUseCase.allSkuIds()` → `List<UUID>` | inventory (dữ liệu mẫu dev) | Id mọi SKU, mọi trạng thái |
 
 ## 7. Quản trị
 

@@ -174,8 +174,61 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+  /api/v1/stock:
+    get:
+      summary: Tình trạng còn hàng của các SKU (SRS-INV-05)
+      description: >-
+        Cho trang sản phẩm chọn size. Chỉ trả trạng thái, không trả số lượng. SKU trùng được gộp; SKU chưa có dòng tồn
+        kho bị bỏ khỏi kết quả, frontend coi là hết hàng (SRS-INV-02). Không cache (Cache-Control: no-store).
+      operationId: getStockStatus
+      tags: [inventory]
+      parameters:
+        - name: sku_id
+          in: query
+          required: true
+          description: Lặp tham số cho nhiều SKU, tối đa 50
+          style: form
+          explode: true
+          schema:
+            type: array
+            minItems: 1
+            maxItems: 50
+            items: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Trạng thái theo thứ tự gửi lên
+          headers:
+            Cache-Control:
+              schema: { type: string, example: no-store }
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockStatusList'
+        '400':
+          description: Thiếu sku_id, quá 50 giá trị, hoặc không phải UUID (VALIDATION_FAILED)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
 components:
   schemas:
+    StockStatus:
+      description: Trạng thái hiển thị (SRS-INV-04). LOW_STOCK khi còn từ 1 tới CFG-INV-LOW-STOCK món
+      type: string
+      enum: [OUT_OF_STOCK, LOW_STOCK, IN_STOCK]
+    StockStatusList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [skuId, status]
+            properties:
+              skuId: { type: string, format: uuid }
+              status:
+                $ref: '#/components/schemas/StockStatus'
     ColorFamily:
       description: 14 nhóm màu (SRS-CAT-03)
       type: string
