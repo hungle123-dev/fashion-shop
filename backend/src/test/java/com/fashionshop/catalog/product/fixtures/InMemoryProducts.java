@@ -43,6 +43,11 @@ public final class InMemoryProducts implements ProductRepositoryPort {
     }
 
     @Override
+    public List<Product> findAll() {
+        return List.copyOf(byId.values());
+    }
+
+    @Override
     public boolean existsAny() {
         return !byId.isEmpty();
     }

@@ -32,18 +32,26 @@ public record ProductSlug(String value) implements ValueObject {
      * là một chữ riêng trong Unicode, không tách được bằng NFD, nên phải thay riêng.
      */
     public static ProductSlug fromName(String name) {
-        String withoutMarks = COMBINING_MARKS
-                .matcher(Normalizer.normalize(name, Normalizer.Form.NFD))
-                .replaceAll("")
-                .replace('đ', 'd')
-                .replace('Đ', 'D')
-                .toLowerCase(Locale.ROOT);
-        String slug = trimHyphens(NON_ALPHANUMERIC.matcher(withoutMarks).replaceAll("-"));
+        String slug = slugify(name);
         if (slug.isEmpty()) {
             throw new InvalidProductDataException("name", "Tên sản phẩm phải có ít nhất một chữ cái hoặc chữ số.");
         }
         // Cắt giữa chừng có thể để lại "-" ở cuối ("ao-thun-"), nên bỏ gạch lần nữa
         return new ProductSlug(slug.length() <= MAX_LENGTH ? slug : trimHyphens(slug.substring(0, MAX_LENGTH)));
+    }
+
+    /**
+     * Phần biến đổi của {@link #fromName}, không cắt độ dài và không kiểm rỗng. {@link VariantPath} dùng lại cho đoạn
+     * màu của URL; rỗng khi văn bản không có chữ cái hay chữ số nào.
+     */
+    static String slugify(String text) {
+        String withoutMarks = COMBINING_MARKS
+                .matcher(Normalizer.normalize(text, Normalizer.Form.NFD))
+                .replaceAll("")
+                .replace('đ', 'd')
+                .replace('Đ', 'D')
+                .toLowerCase(Locale.ROOT);
+        return trimHyphens(NON_ALPHANUMERIC.matcher(withoutMarks).replaceAll("-"));
     }
 
     private static String trimHyphens(String text) {

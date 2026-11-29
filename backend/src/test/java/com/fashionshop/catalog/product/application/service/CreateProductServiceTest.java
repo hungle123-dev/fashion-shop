@@ -126,6 +126,11 @@ class CreateProductServiceTest {
         }
 
         @Override
+        public List<Product> findAll() {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
         public boolean existsAny() {
             return !added.isEmpty();
         }

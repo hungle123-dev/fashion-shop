@@ -27,6 +27,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Profile;
+import org.springframework.core.annotation.Order;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
 import tools.jackson.core.type.TypeReference;
@@ -45,6 +46,8 @@ import tools.jackson.databind.json.JsonMapper;
  */
 @Component
 @Profile("dev")
+// Chạy trước các job dựng dữ liệu phái sinh từ sản phẩm (bảng đọc listing, @Order lớn hơn)
+@Order(1)
 class SampleProductJob implements ApplicationRunner {
 
     private static final Logger log = LoggerFactory.getLogger(SampleProductJob.class);
