@@ -11,15 +11,7 @@ import { useListingNavigation } from "./listing-navigation";
  * Thanh trên lưới: nút "Lọc & Sắp xếp" mở ngăn kéo, các bộ lọc đang áp dụng dạng thẻ có ×, nút "Xoá tất cả" (khảo
  * sát trang tham chiếu mục 2.3). Bấm × áp dụng ngay, không cần mở ngăn kéo.
  */
-export function ListingToolbar({
-  categoryPath,
-  facets,
-  totalItems,
-}: {
-  categoryPath: string;
-  facets: ListingFacets;
-  totalItems: number;
-}) {
+export function ListingToolbar({ facets, totalItems }: { facets: ListingFacets; totalItems: number }) {
   const { filters, navigate } = useListingNavigation();
   const [open, setOpen] = useState(false);
   const chips = activeChips(filters, facets);
@@ -65,7 +57,6 @@ export function ListingToolbar({
       <FilterDrawer
         open={open}
         onClose={() => setOpen(false)}
-        categoryPath={categoryPath}
         facets={facets}
         totalItems={totalItems}
       />

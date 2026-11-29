@@ -2,9 +2,11 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, type ReactNode, useContext, useTransition } from "react";
-import { type ListingFilters, toPageQuery } from "@/lib/listing-params";
+import { type ListingFilters, type ListingScope, toPageQuery } from "@/lib/listing-params";
 
 type ListingNavigation = {
+  /** Danh mục hoặc từ khoá; giữ nguyên khi đổi bộ lọc. */
+  scope: ListingScope;
   filters: ListingFilters;
   /** Đổi sang bộ lọc mới: cập nhật URL, server render lại trang. */
   navigate: (next: ListingFilters) => void;
@@ -21,20 +23,28 @@ const Context = createContext<ListingNavigation | null>(null);
  * `useTransition` cho biết lúc đang chờ server để làm mờ lưới (`PendingArea`). Không dùng `loading.tsx`: nó bọc cả
  * trang trong Suspense, làm hỏng mã 404 và 308 của trang danh mục (SRS-FE-24).
  */
-export function ListingNavigationProvider({ filters, children }: { filters: ListingFilters; children: ReactNode }) {
+export function ListingNavigationProvider({
+  scope,
+  filters,
+  children,
+}: {
+  scope: ListingScope;
+  filters: ListingFilters;
+  children: ReactNode;
+}) {
   const router = useRouter();
   const pathname = usePathname();
   const [pending, startTransition] = useTransition();
 
   function navigate(next: ListingFilters) {
-    const query = toPageQuery(next);
+    const query = toPageQuery(next, scope);
     startTransition(() => {
       // replace: mỗi lần tick bộ lọc không thêm một mục vào lịch sử; scroll: false để không nhảy lên đầu trang
       router.replace(query === "" ? pathname : `${pathname}?${query}`, { scroll: false });
     });
   }
 
-  return <Context value={{ filters, navigate, pending }}>{children}</Context>;
+  return <Context value={{ scope, filters, navigate, pending }}>{children}</Context>;
 }
 
 export function useListingNavigation(): ListingNavigation {

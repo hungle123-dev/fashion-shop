@@ -1,16 +1,14 @@
 import type { CategoryNode } from "@shop/api-client";
 import Link from "next/link";
-import { apiGet } from "@/lib/api";
+import { fetchCategoryTree } from "@/lib/category";
 import { categoryHref } from "@/lib/site";
 
 // Menu danh mục đủ các cấp, theo thứ tự admin đặt (US-01 #1). Render phía máy chủ để máy tìm kiếm đọc được link.
-// Cache 60 giây + tag "category-tree": backend làm mới qua /internal/revalidate khi danh mục đổi (SRS-FE-05).
+// Cache 60 giây + tag "category-tree" (xem fetchCategoryTree).
 export async function CategoryMenu() {
   let tree: CategoryNode[];
   try {
-    tree = await apiGet<CategoryNode[]>("/api/v1/categories/tree", {
-      next: { revalidate: 60, tags: ["category-tree"] },
-    });
+    tree = await fetchCategoryTree();
   } catch {
     // Menu lỗi không được làm sập cả trang (SRS-FE-01: thông báo + thử lại)
     return (

@@ -72,8 +72,9 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Danh sách sản phẩm theo danh mục, có lọc, sắp xếp, chia trang (SRS-CAT-11)
+         * Danh sách sản phẩm theo danh mục hoặc từ khoá, có lọc, sắp xếp, chia trang (SRS-CAT-11, 12)
          * @description Mỗi màu đang bán một thẻ (US-01 #4). Gồm sản phẩm của danh mục và mọi danh mục con (US-01 #2).
+         *     Cần ít nhất một trong category_path, q. Có q thì chỉ lấy thẻ khớp mọi từ của từ khoá, và facet tính trong các thẻ đó (SRS-CAT-12).
          *     Giữa các nhóm lọc là "và", trong một nhóm là "hoặc" (US-02 #2, #3).
          *     Giá trị sai định dạng → 400 VALIDATION_FAILED; frontend tự bỏ giá trị lạ khi đọc URL của khách.
          *     Trang vượt quá totalPages → 200 với items rỗng (vẫn có totalItems, facets).
@@ -368,9 +369,14 @@ export interface operations {
     };
     getListings: {
         parameters: {
-            query: {
-                /** @description Path trần của danh mục đang xem. Thiếu → 400; sai định dạng, không có, đang ẩn → 404 */
-                category_path: string;
+            query?: {
+                /** @description Path trần của danh mục đang xem. Không có thì tìm trên mọi danh mục (cần q). Sai định dạng, không có, đang ẩn → 404 */
+                category_path?: string;
+                /**
+                 * @description Từ khoá (US-04). Không phân biệt hoa thường và dấu; chỉ dùng 100 ký tự đầu, tối đa 8 từ.
+                 *     Rỗng sau khi bỏ khoảng trắng và dấu → 400.
+                 */
+                q?: string;
                 /** @description Lặp được, tối đa 20 giá trị. Thẻ có ít nhất một size đã chọn còn hàng (US-02 */
                 size?: string[];
                 /** @description Lặp được. Nhóm màu (SRS-CAT-03) */
@@ -381,10 +387,13 @@ export interface operations {
                 price_max?: number;
                 /** @description Lặp được. WOMEN khớp cả hàng UNISEX, MEN cũng vậy; KIDS chỉ khớp KIDS (US-02 */
                 gender?: components["schemas"]["GenderFilter"][];
-                /** @description Lặp được. Slug danh mục con trực tiếp của category_path; slug không phải con trực tiếp đang hiển thị thì bị bỏ qua */
+                /** @description Lặp được. Slug danh mục con trực tiếp của category_path; slug không phải con trực tiếp đang hiển thị, hoặc không có category_path, thì bị bỏ qua */
                 subcategory?: string[];
-                /** @description Mặc định NEWEST (US-03 */
-                sort?: "NEWEST" | "PRICE_ASC" | "PRICE_DESC";
+                /**
+                 * @description Mặc định RELEVANCE khi có q (độ giống với từ khoá, SRS-CAT-12), NEWEST khi không (US-03 #1).
+                 *     RELEVANCE không có q → 400. Thứ tự phụ launched_at giảm dần, rồi variant_id (US-03 #2)
+                 */
+                sort?: "NEWEST" | "PRICE_ASC" | "PRICE_DESC" | "RELEVANCE";
                 /** @description Bắt đầu từ 1 (SRS 01 mục 2) */
                 page?: number;
                 per_page?: number;
@@ -404,7 +413,7 @@ export interface operations {
                     "application/json": components["schemas"]["ListingPage"];
                 };
             };
-            /** @description Thiếu category_path hoặc tham số sai định dạng (VALIDATION_FAILED) */
+            /** @description Thiếu cả category_path lẫn q, q rỗng, RELEVANCE không có q, hoặc tham số sai định dạng (VALIDATION_FAILED) */
             400: {
                 headers: {
                     [name: string]: unknown;

@@ -78,7 +78,7 @@ Phần thay đổi liên tục trên trang có cache (tình trạng size, số m
 | `gia` | `price_min`, `price_max` | `gia=500000-1000000` |
 | `doi-tuong` (lặp) | `gender` | `doi-tuong=nu` |
 | `loai` (lặp) | `subcategory` | `loai=chay-bo` |
-| `sap-xep` | `sort` | `moi-nhat`, `gia-tang`, `gia-giam` |
+| `sap-xep` | `sort` | `moi-nhat`, `gia-tang`, `gia-giam`; ở `/tim-kiem` thêm `lien-quan` (`RELEVANCE`, mặc định của trang này) |
 | `trang` | `page` | `trang=3` |
 | `q` | `q` | chỉ ở `/tim-kiem` |
 
@@ -86,7 +86,7 @@ Phần thay đổi liên tục trên trang có cache (tình trạng size, số m
 - Chia trang bằng **link số trang** (`<a href="?trang=3">`), 24 mục mỗi trang (US-05 #1). Bot đọc được từng trang (US-05 #3). Quay lại từ trang sản phẩm: trình duyệt tự giữ vị trí cuộn vì trang được render lại giống hệt (US-05 #2).
 - Lựa chọn có số đếm 0: hiện mờ, `aria-disabled` (US-02 #4).
 - Đầu trang có breadcrumb, mỗi cấp là link (US-01 #6), dữ liệu từ `categories/resolve`.
-- Giá trị URL lạ (`mau=xanh-la-cay`, `trang=0`, `gia=900-100`, quá 20 giá trị lặp) bị **bỏ qua**, không báo lỗi: khách vẫn thấy trang, chỉ thiếu bộ lọc đó; API không bao giờ nhận giá trị nó sẽ trả 400. `gia` cho phép bỏ trống một đầu (`gia=500000-`). Ghi URL theo thứ tự tham số cố định, bỏ giá trị mặc định (`sap-xep=moi-nhat`, `trang=1`). Ánh xạ nằm ở `apps/storefront/src/lib/listing-params.ts`.
+- Giá trị URL lạ (`mau=xanh-la-cay`, `trang=0`, `gia=900-100`, quá 20 giá trị lặp) bị **bỏ qua**, không báo lỗi: khách vẫn thấy trang, chỉ thiếu bộ lọc đó; API không bao giờ nhận giá trị nó sẽ trả 400. `gia` cho phép bỏ trống một đầu (`gia=500000-`). Ghi URL theo thứ tự tham số cố định, bỏ giá trị mặc định (`sap-xep=moi-nhat` ở danh mục, `sap-xep=lien-quan` ở tìm kiếm, `trang=1`). `q` ghi đầu tiên; "Xoá tất cả" giữ `q`. Ánh xạ nằm ở `apps/storefront/src/lib/listing-params.ts`.
 - **Bố cục bộ lọc** (bản tạm, theo khảo sát trang tham chiếu mục 2.3 "hiện các bộ lọc đang áp dụng, có nút xoá tất cả"; phần còn lại là đề xuất riêng, **chưa đối chiếu giao diện thật** vì trang tham chiếu chặn truy cập tự động; nâng cấp khi có ảnh chụp):
   - Trên lưới: nút "Lọc & Sắp xếp (n)", các bộ lọc đang áp dụng dạng thẻ có × (bấm là bỏ ngay), "Xoá tất cả".
   - Nút mở **ngăn kéo** (`<dialog>` bên phải, toàn màn hình ở điện thoại): Sắp xếp, Loại, Size (lưới ô), Màu (chấm màu kèm tên), Đối tượng, Khoảng giá (hai ô số, gợi ý từ `facets.price`; dễ dùng bằng bàn phím hơn thanh trượt). Mỗi nhóm gập/mở được.
@@ -94,7 +94,7 @@ Phần thay đổi liên tục trên trang có cache (tình trạng size, số m
   - Lựa chọn là ô bấm hoặc checkbox, không phải link: link làm bot đi theo vô số tổ hợp lọc.
 - Đang chờ trang mới sau khi đổi bộ lọc: lưới mờ, `aria-busy` (`useTransition`), không dùng `loading.tsx` (SRS-FE-24).
 - Trang vượt quá số trang (link cũ): thông báo kèm link về trang 1, `noindex`, canonical về trang 1.
-- Ô tìm kiếm: không gửi khi rỗng hoặc chỉ khoảng trắng (US-04 #4), `maxlength=100` (US-04 #5). Không có kết quả: thông báo và danh mục gợi ý (US-04 #3).
+- Ô tìm kiếm: `<form role="search" action="/tim-kiem">` thuần (chạy cả khi không có JS), ở header và trang 404. Không gửi khi rỗng hoặc chỉ khoảng trắng (`required`, `pattern=".*\S.*"`, US-04 #4), `maxlength=100` (US-04 #5). `/tim-kiem` không có `q` thì chỉ hiện ô tìm kiếm, không gọi API. Không có kết quả: thông báo và danh mục cấp 1 từ `categories/tree` (US-04 #3).
 
 **SRS-FE-07. Chỉ mục và canonical** (US-46 #3):
 
