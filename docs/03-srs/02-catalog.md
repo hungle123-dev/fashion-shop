@@ -160,7 +160,7 @@ CREATE TABLE catalog.listing_variant (
   variant_id       uuid PRIMARY KEY,
   product_id       uuid NOT NULL,
   variant_code     varchar(6) NOT NULL,
-  url_path         varchar(300) NOT NULL,
+  url_path         varchar(300) NOT NULL,   -- path trần ao-thun-den-x1a2b3, API ghép /san-pham/
   product_name     varchar(150) NOT NULL,
   color_name       varchar(60) NOT NULL,
   color_family     varchar(10) NOT NULL,
@@ -172,7 +172,7 @@ CREATE TABLE catalog.listing_variant (
   category_ids     uuid[] NOT NULL,        -- danh mục chính, phụ và mọi tổ tiên của chúng
   launched_at      timestamptz NOT NULL,
   color_count      smallint NOT NULL,      -- số màu hiển thị của mẫu, cho nhãn "3 màu"
-  in_stock_sizes   text[] NOT NULL,        -- size còn hàng (SRS-DEC-05)
+  in_stock_sizes   text[] NOT NULL,        -- size còn hàng (SRS-DEC-05); biến thể mới: rỗng (tồn kho 0)
   search_text      text NOT NULL           -- tên + màu + tên danh mục, bỏ dấu, chữ thường
 );
 CREATE INDEX ON catalog.listing_variant USING gin (category_ids);
@@ -407,7 +407,7 @@ Làm mới cache không có sự kiện riêng của catalog: sự kiện nào l
 
 Listener trong `common` gọi Storefront (01 SRS-GEN-30). Lý do: ba context của catalog và module `content` đều cần việc này, mà domain của context này không được dùng sự kiện của context khác (SRS 12 luật 3).
 
-Trong nội bộ catalog (SRS 12 SRS-CODE-36): `listing` nghe `CategoryChanged`, `ProductChanged` bằng `@EventListener` cùng giao dịch và đọc dữ liệu cần thiết qua use case `driving` của `category`, `product`. Tên truy vấn cụ thể chốt ở lát làm `listing`; chiều gọi không đổi.
+Trong nội bộ catalog (SRS 12 SRS-CODE-36): `listing` nghe `CategoryChanged`, `ProductChanged` bằng `@EventListener` cùng giao dịch và đọc dữ liệu cần thiết qua use case `driving` của `category`, `product`. Truy vấn đã chốt ở FS-14: `ProductQueryUseCase.findAllForListing()` (mọi sản phẩm, mọi trạng thái; luật SRS-CAT-01 do `listing` áp vì cần cả danh mục) và `CategoryQueryUseCase.tree()` (cây đã bỏ danh mục ẩn). Cập nhật từng phần sẽ thêm truy vấn theo id; chiều gọi không đổi.
 
 Use case catalog cho module khác gọi khi chuyển tiếp sự kiện (SRS-DEC-11):
 

@@ -3,6 +3,7 @@ package com.fashionshop.catalog.product.application.port.driven;
 import com.fashionshop.catalog.product.domain.model.Product;
 import com.fashionshop.catalog.product.domain.valueobject.ProductId;
 import com.fashionshop.catalog.product.domain.valueobject.VariantCode;
+import java.util.List;
 import java.util.Optional;
 
 /** Kho aggregate {@link Product}: lưu, nạp cả biến thể, ảnh, SKU cùng lúc (SRS-CODE-16). */
@@ -18,6 +19,9 @@ public interface ProductRepositoryPort {
     int update(Product product);
 
     Optional<Product> findById(ProductId id);
+
+    /** Mọi sản phẩm, không theo thứ tự nào. Chỉ cho lệnh dựng lại bảng đọc (SRS-CAT-10); catalog vài trăm sản phẩm. */
+    List<Product> findAll();
 
     /** Bảng sản phẩm có dòng nào chưa. */
     boolean existsAny();

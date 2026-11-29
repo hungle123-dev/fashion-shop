@@ -6,6 +6,7 @@ import com.fashionshop.catalog.product.domain.valueobject.ProductId;
 import com.fashionshop.catalog.product.domain.valueobject.VariantCode;
 import com.fashionshop.catalog.product.infrastructure.mapper.ProductMapper;
 import com.fashionshop.catalog.product.infrastructure.persistence.repository.ProductJdbcRepository;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jdbc.core.JdbcAggregateTemplate;
 import org.springframework.stereotype.Component;
@@ -41,6 +42,11 @@ class ProductPersistenceAdapter implements ProductRepositoryPort {
     @Override
     public Optional<Product> findById(ProductId id) {
         return repository.findById(id.value()).map(ProductMapper::toDomain);
+    }
+
+    @Override
+    public List<Product> findAll() {
+        return repository.findAll().stream().map(ProductMapper::toDomain).toList();
     }
 
     @Override
