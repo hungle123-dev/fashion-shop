@@ -79,7 +79,7 @@ Task của FS-2: `docker compose config --quiet`; build image backend; kiểm he
 | FS-12 | Story | `settings`: đọc cấu hình `CFG-` qua use case (chưa có màn hình sửa) | 08-quan-tri mục 3, SRS 12 mục 15 | Must | 2 | FS-1 | **Done** (`feat/settings-doc-cau-hinh`) |
 | FS-13 | Story | Mô hình sản phẩm: `product`, `variant`, `sku`, ảnh, bảng size; script dữ liệu mẫu cho dev | 02-catalog mục 2, SRS-CAT-01 – 05; S4 | Must | 5 | FS-10 | Done |
 | FS-14 | Story | Bảng đọc `listing_variant`, dựng lại toàn bộ (SRS-CAT-10) | SRS-CAT-09, 10 | Must | 3 | FS-13 | **Done** (`feat/catalog-listing-variant`) |
-| FS-15 | Story | Danh sách theo danh mục: lọc, sắp xếp, chia trang | US-01, US-02, US-03, US-05; SRS-CAT-11; SRS-FE-06 | Must | 5 | FS-11, FS-14 | To Do |
+| FS-15 | Story | Danh sách theo danh mục: lọc, sắp xếp, chia trang | US-01, US-02, US-03, US-05; SRS-CAT-11; SRS-FE-06 | Must | 5 | FS-11, FS-14 | In Progress |
 | FS-16 | Story | Tìm kiếm | US-04; SRS-CAT-12 | Must | 2 | FS-15 | To Do |
 | FS-17 | Story | `inventory.stock`: bảng tồn kho, tạo dòng khi có SKU mới (nghe `SkuCreated`), tình trạng còn hàng `GET` công khai | SRS-INV-02 – 06; US-08 | Must | 3 | FS-13, FS-3 | To Do |
 | FS-18 | Story | Trang chi tiết sản phẩm: chi tiết biến thể, chuyển màu, chọn size và tình trạng | US-06, US-07, US-08; SRS-CAT-06, 13; SRS-INV-05 | Must | 3 | FS-14, FS-17 | To Do |
@@ -92,6 +92,11 @@ Task của FS-13, chia hai phần:
 - **13b** (xong): profile `dev` (compose bật sẵn). Danh mục và bảng size mẫu nạp bằng SQL ở `db/sample/` vì không phát sự kiện; sản phẩm nạp bằng `SampleProductJob` qua use case (tạo → gắn ảnh → `ACTIVE`) để phát `SkuCreated`. Thêm `ChangeProductStatusUseCase`, `ReplaceVariantImagesUseCase`, `ProductQueryUseCase`, `CategoryQueryUseCase.findIdByPath`. Ảnh mẫu tự vẽ bằng `scripts/gen-sample-images.py` vào `frontend/apps/storefront/public/sample/`. Aggregate `SizeChart` để sang FS-48, nơi có luật SRS-CAT-18.
 
 Task của FS-14 (xong, `feat/catalog-listing-variant`): migration bật `pg_trgm` (`common`) và bảng `listing_variant`; context `catalog.listing` (dựng bằng script) với `ListingPolicy` (luật biến thể hiển thị SRS-CAT-01, `category_ids` gồm tổ tiên, `color_count`, `search_text` bỏ dấu qua `SearchText`), `RebuildListingUseCase` (khoá bảng, giữ `in_stock_sizes`, xoá rồi ghi lại trong một giao dịch). Đọc dữ liệu qua `ProductQueryUseCase.findAllForListing` (mới) và `CategoryQueryUseCase.tree` (có sẵn). URL chuẩn của biến thể tính ở product (`VariantPath`) vì SRS-CAT-13 và `SkuQueryUseCase` cũng cần. Dev: `SampleListingJob` dựng lại mỗi lần khởi động, sau `SampleProductJob`. Để lại: controller `listing-rebuild` và sự kiện `ListingRebuilt` (FS-40, cùng audit); cập nhật từng phần theo `ProductChanged`/`CategoryChanged` (khi có use case sửa); `sku_stock_state` và `ApplySkuStockStatusUseCase` (FS-17).
+
+Task của FS-15, chia hai phần:
+
+- **15a** (xong, `feat/catalog-listings`): API `GET /api/v1/listings` ở context `catalog.listing`. Migration thêm cột `sizes`, `discount_percent` (facet size cần cả size hết hàng; công thức % giảm chỉ ở product). Category thêm `CategoryQueryUseCase.findVisibleByPath` (trả `Optional`, không ném lỗi của category). Domain: `ListingFilter` → `ListingCriteria` (giải slug danh mục con, mở rộng UNISEX qua `GenderFilter`), `ListingFacetPolicy` (nhãn màu, cộng UNISEX vào Nam và Nữ, mọi danh mục con), `ColorFamily` bản riêng kèm test so khớp với product, `SizeOrder` ghép thứ tự size từ các màu (sắp xếp tô-pô, vì `size_sort` chỉ là vị trí trong từng màu). SQL facet dùng CTE cờ `m_*`. Bắt buộc `category_path` (tìm kiếm không danh mục để FS-16).
+- **15b**: trang danh mục Storefront dùng API (SRS-FE-06): lưới thẻ, bộ lọc, sắp xếp, phân trang theo URL.
 
 **Mốc M2 xong khi:** từ menu vào danh mục, lọc, tìm, mở trang sản phẩm, chọn màu/size thấy tình trạng còn hàng; Lighthouse ≥ 90 trên trang danh mục (S7).
 

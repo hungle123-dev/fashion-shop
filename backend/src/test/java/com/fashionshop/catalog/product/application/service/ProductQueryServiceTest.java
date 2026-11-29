@@ -41,6 +41,7 @@ class ProductQueryServiceTest {
         assertThat(variant.colorFamily()).isEqualTo("BLACK");
         assertThat(variant.coverImage()).isEqualTo(new VariantListingView.ImageView("a.webp", "Áo thun đen mặt trước"));
         assertThat(variant.sizes()).containsExactly("S", "M");
+        assertThat(variant.discountPercent()).isZero();
     }
 
     @Test

@@ -43,5 +43,10 @@ class CategorySnapshotAdapterTest {
         public Optional<UUID> findIdByPath(String path) {
             throw new UnsupportedOperationException();
         }
+
+        @Override
+        public Optional<CategoryNodeView> findVisibleByPath(String path) {
+            throw new UnsupportedOperationException();
+        }
     }
 }

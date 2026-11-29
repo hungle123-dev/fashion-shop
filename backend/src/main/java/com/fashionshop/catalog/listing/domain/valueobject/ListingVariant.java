@@ -17,6 +17,8 @@ import org.jspecify.annotations.Nullable;
  * @param imageKey khoá ảnh đại diện; nơi trả API ghép URL (SRS-CAT-17, tiền tố {@code sample/})
  * @param categoryIds danh mục chính, phụ và mọi tổ tiên của chúng, chỉ những danh mục đang hiển thị
  * @param colorCount số màu hiển thị của sản phẩm, cho nhãn "3 màu"
+ * @param discountPercent % giảm (SRS-CAT-05), tính sẵn bởi product
+ * @param sizes mọi size của màu theo thứ tự hiển thị, cho facet size (cả size hết hàng, thứ tự theo vị trí)
  * @param inStockSizes size còn hàng (SRS-DEC-05), theo thứ tự hiển thị
  */
 public record ListingVariant(
@@ -31,10 +33,12 @@ public record ListingVariant(
         String imageAlt,
         long price,
         @Nullable Long compareAtPrice,
+        int discountPercent,
         String gender,
         List<CategoryId> categoryIds,
         Instant launchedAt,
         int colorCount,
+        List<String> sizes,
         List<String> inStockSizes,
         SearchText searchText)
         implements ValueObject {
@@ -52,6 +56,7 @@ public record ListingVariant(
         Objects.requireNonNull(gender, "gender");
         categoryIds = List.copyOf(categoryIds);
         Objects.requireNonNull(launchedAt, "launchedAt");
+        sizes = List.copyOf(sizes);
         inStockSizes = List.copyOf(inStockSizes);
         Objects.requireNonNull(searchText, "searchText");
     }

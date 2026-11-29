@@ -65,6 +65,7 @@ public final class ListingFixtures {
                 true,
                 199_000,
                 249_000L,
+                20,
                 new CoverImage("sample/" + code + "-1.webp", "Áo thun màu " + colorName),
                 List.of("S", "M", "L"));
     }
@@ -79,6 +80,7 @@ public final class ListingFixtures {
                 variant.active(),
                 variant.price(),
                 variant.compareAtPrice(),
+                variant.discountPercent(),
                 null,
                 variant.sizes());
     }
@@ -93,6 +95,7 @@ public final class ListingFixtures {
                 false,
                 variant.price(),
                 variant.compareAtPrice(),
+                variant.discountPercent(),
                 variant.coverImage(),
                 variant.sizes());
     }

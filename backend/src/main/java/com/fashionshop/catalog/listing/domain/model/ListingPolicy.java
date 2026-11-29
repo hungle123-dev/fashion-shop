@@ -75,10 +75,12 @@ public final class ListingPolicy {
                     cover.alt(),
                     variant.price(),
                     variant.compareAtPrice(),
+                    variant.discountPercent(),
                     product.gender(),
                     categoryIds,
                     launchedAt,
                     visible.size(),
+                    variant.sizes(),
                     keptInStockSizes(variant, storedInStockSizes),
                     searchText(product, variant, categoryNames)));
         }

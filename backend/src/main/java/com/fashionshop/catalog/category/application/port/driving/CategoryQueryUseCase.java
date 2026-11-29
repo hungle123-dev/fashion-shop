@@ -25,4 +25,12 @@ public interface CategoryQueryUseCase {
      * trị và dữ liệu mẫu (gắn sản phẩm vào danh mục ẩn là hợp lệ); trang khách dùng {@link #resolve}.
      */
     Optional<UUID> findIdByPath(String path);
+
+    /**
+     * Danh mục khách đang thấy ở đúng path này, kèm một tầng danh mục con đang hiển thị ({@code children} của từng con
+     * rỗng). Không theo bảng chuyển hướng: bên gọi đã có path chuẩn từ {@link #resolve}. Rỗng khi path sai định dạng,
+     * không có, hoặc danh mục (hay tổ tiên) đang ẩn. Trả {@code Optional} thay vì ném lỗi để context khác không phải
+     * bắt exception của category (ARCH-18); API danh sách sản phẩm (SRS-CAT-11) dùng.
+     */
+    Optional<CategoryNodeView> findVisibleByPath(String path);
 }

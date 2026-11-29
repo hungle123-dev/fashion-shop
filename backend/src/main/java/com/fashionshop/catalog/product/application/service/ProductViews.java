@@ -86,6 +86,7 @@ final class ProductViews {
                 variant.status().name(),
                 price.price().amount(),
                 compareAtPrice == null ? null : compareAtPrice.amount(),
+                price.discountPercent(),
                 cover == null ? null : new VariantListingView.ImageView(cover.storageKey(), cover.alt()),
                 variant.skus().stream().map(sku -> sku.size().value()).toList());
     }

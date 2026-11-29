@@ -92,10 +92,12 @@ class ListingVariantJdbcAdapterIT {
                 "Áo thun màu Đen",
                 199_000,
                 249_000L,
+                20,
                 "MEN",
                 List.of(NAM, NAM_AO_THUN),
                 LAUNCHED_AT,
                 3,
+                List.of("S", "M", "L"),
                 inStockSizes,
                 SearchText.of("Áo thun", "Đen"));
     }

@@ -71,8 +71,187 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+  /api/v1/listings:
+    get:
+      operationId: getListings
+      summary: Danh sách sản phẩm theo danh mục, có lọc, sắp xếp, chia trang (SRS-CAT-11)
+      description: |
+        Mỗi màu đang bán một thẻ (US-01 #4). Gồm sản phẩm của danh mục và mọi danh mục con (US-01 #2).
+        Giữa các nhóm lọc là "và", trong một nhóm là "hoặc" (US-02 #2, #3).
+        Giá trị sai định dạng → 400 VALIDATION_FAILED; frontend tự bỏ giá trị lạ khi đọc URL của khách.
+        Trang vượt quá totalPages → 200 với items rỗng (vẫn có totalItems, facets).
+        Khách chưa đăng nhập gọi được.
+      tags: [catalog]
+      parameters:
+        - name: category_path
+          in: query
+          required: true
+          description: Path trần của danh mục đang xem. Thiếu → 400; sai định dạng, không có, đang ẩn → 404
+          schema: { type: string, example: nam/giay }
+        - name: size
+          in: query
+          description: Lặp được, tối đa 20 giá trị. Thẻ có ít nhất một size đã chọn còn hàng (US-02 #1)
+          style: form
+          explode: true
+          schema:
+            type: array
+            maxItems: 20
+            items: { type: string, minLength: 1, maxLength: 20, example: M }
+        - name: color
+          in: query
+          description: Lặp được. Nhóm màu (SRS-CAT-03)
+          style: form
+          explode: true
+          schema:
+            type: array
+            maxItems: 14
+            items:
+              $ref: '#/components/schemas/ColorFamily'
+        - name: price_min
+          in: query
+          description: Giá bán thấp nhất, tính cả đầu này (US-02 #7). Không lớn hơn price_max
+          schema: { type: integer, format: int64, minimum: 0 }
+        - name: price_max
+          in: query
+          description: Giá bán cao nhất, tính cả đầu này
+          schema: { type: integer, format: int64, minimum: 0 }
+        - name: gender
+          in: query
+          description: Lặp được. WOMEN khớp cả hàng UNISEX, MEN cũng vậy; KIDS chỉ khớp KIDS (US-02 #8)
+          style: form
+          explode: true
+          schema:
+            type: array
+            maxItems: 3
+            items:
+              $ref: '#/components/schemas/GenderFilter'
+        - name: subcategory
+          in: query
+          description: Lặp được. Slug danh mục con trực tiếp của category_path; slug không phải con trực tiếp đang hiển thị thì bị bỏ qua
+          style: form
+          explode: true
+          schema:
+            type: array
+            maxItems: 20
+            items: { type: string, minLength: 1, maxLength: 100, example: chay-bo }
+        - name: sort
+          in: query
+          description: Mặc định NEWEST (US-03 #1). Thứ tự phụ launched_at giảm dần, rồi variant_id (US-03 #2)
+          schema:
+            type: string
+            enum: [NEWEST, PRICE_ASC, PRICE_DESC]
+            default: NEWEST
+        - name: page
+          in: query
+          description: Bắt đầu từ 1 (SRS 01 mục 2)
+          schema: { type: integer, minimum: 1, maximum: 10000, default: 1 }
+        - name: per_page
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 48, default: 24 }
+      responses:
+        '200':
+          description: Một trang thẻ kèm facet
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListingPage'
+        '400':
+          description: Thiếu category_path hoặc tham số sai định dạng (VALIDATION_FAILED)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Không có danh mục hiển thị ở path này (NOT_FOUND)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
 components:
   schemas:
+    ColorFamily:
+      description: 14 nhóm màu (SRS-CAT-03)
+      type: string
+      enum: [BLACK, WHITE, GREY, BEIGE, BROWN, RED, PINK, ORANGE, YELLOW, GREEN, BLUE, NAVY, PURPLE, MULTI]
+    GenderFilter:
+      description: Lựa chọn đối tượng khi lọc. Không có UNISEX vì hàng UNISEX hiện ở cả MEN lẫn WOMEN
+      type: string
+      enum: [MEN, WOMEN, KIDS]
+    ListingPage:
+      type: object
+      required: [items, page, perPage, totalItems, totalPages, facets]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ListingItem'
+        page: { type: integer, example: 1 }
+        perPage: { type: integer, example: 24 }
+        totalItems: { type: integer, format: int64, example: 100 }
+        totalPages: { type: integer, example: 5, description: 0 khi không có kết quả }
+        facets:
+          $ref: '#/components/schemas/ListingFacets'
+    ListingItem:
+      description: Một thẻ sản phẩm, mỗi màu một thẻ
+      type: object
+      required: [variantCode, url, productName, colorName, imageUrl, imageAlt, price, discountPercent, colorCount]
+      properties:
+        variantCode: { type: string, example: x1a2b3 }
+        url:
+          type: string
+          example: /san-pham/ao-thun-chay-bo-den-x1a2b3
+          description: URL trang đầy đủ (có tiền tố /san-pham/), frontend dùng thẳng làm link
+        productName: { type: string, example: Áo thun Chạy bộ }
+        colorName: { type: string, example: Đen }
+        imageUrl: { type: string, example: /sample/x1a2b3-1.webp }
+        imageAlt: { type: string }
+        price: { type: integer, format: int64, example: 750000, description: Giá bán, VND }
+        compareAtPrice: { type: integer, format: int64, example: 1000000, description: Giá gốc; bỏ khỏi body khi không giảm giá }
+        discountPercent: { type: integer, example: 25, description: 0 khi không giảm giá (SRS-CAT-05) }
+        colorCount: { type: integer, example: 3, description: Số màu đang hiển thị của mẫu, cho nhãn "3 màu" }
+    ListingFacets:
+      description: |
+        Số đếm của mỗi lựa chọn tính với mọi bộ lọc đang áp dụng trừ nhóm của chính nó.
+        Lựa chọn có count 0 vẫn trả về để frontend vô hiệu (US-02 #4).
+      type: object
+      required: [size, color, gender, subcategory]
+      properties:
+        size:
+          type: array
+          description: Mọi size có trong danh mục, theo thứ tự size; count là số thẻ còn hàng size đó
+          items:
+            $ref: '#/components/schemas/FacetValue'
+        color:
+          type: array
+          description: Theo thứ tự ColorFamily, có label tiếng Việt
+          items:
+            $ref: '#/components/schemas/FacetValue'
+        gender:
+          type: array
+          description: Theo thứ tự MEN, WOMEN, KIDS; không có label (frontend tự dịch)
+          items:
+            $ref: '#/components/schemas/FacetValue'
+        subcategory:
+          type: array
+          description: Mọi danh mục con trực tiếp đang hiển thị, theo thứ tự admin đặt; value là slug, label là tên
+          items:
+            $ref: '#/components/schemas/FacetValue'
+        price:
+          $ref: '#/components/schemas/PriceRange'
+    FacetValue:
+      type: object
+      required: [value, count]
+      properties:
+        value: { type: string, example: BLACK }
+        label: { type: string, example: Đen, description: Bỏ khỏi body khi value đã là nhãn }
+        count: { type: integer, format: int64, example: 12 }
+    PriceRange:
+      description: Giá thấp nhất và cao nhất của các thẻ khớp mọi bộ lọc trừ giá. Bỏ khỏi body khi không có thẻ nào
+      type: object
+      required: [min, max]
+      properties:
+        min: { type: integer, format: int64, example: 250000 }
+        max: { type: integer, format: int64, example: 3500000 }
     CategoryResolution:
       description: Kết quả giải path danh mục. Phân biệt hai nhánh bằng sự có mặt của redirectTo
       oneOf:
