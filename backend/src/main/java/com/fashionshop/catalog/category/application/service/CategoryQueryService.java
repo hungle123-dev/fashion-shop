@@ -65,6 +65,28 @@ class CategoryQueryService implements CategoryQueryUseCase {
                         .findFirst());
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<CategoryNodeView> findVisibleByPath(String path) {
+        Optional<CategoryPath> categoryPath = CategoryPath.parse(path);
+        if (categoryPath.isEmpty()) {
+            return Optional.empty();
+        }
+        CategoryTree tree = CategoryTree.from(categories.findAllOutlines());
+        return tree.findByPath(categoryPath.get())
+                .map(category -> new CategoryNodeView(
+                        category.id().value(),
+                        category.name(),
+                        category.path().value(),
+                        tree.childrenOf(category.id()).stream()
+                                .map(child -> new CategoryNodeView(
+                                        child.id().value(),
+                                        child.name(),
+                                        child.path().value(),
+                                        List.of()))
+                                .toList()));
+    }
+
     private static CategoryResolutionView.Found toFound(CategoryOutline category, CategoryTree tree) {
         return new CategoryResolutionView.Found(
                 category.id().value(),

@@ -54,6 +54,8 @@ class ListingPolicyTest {
         assertThat(row.imageAlt()).isEqualTo("Áo thun màu Đen");
         assertThat(row.price()).isEqualTo(199_000);
         assertThat(row.compareAtPrice()).isEqualTo(249_000L);
+        assertThat(row.discountPercent()).isEqualTo(20);
+        assertThat(row.sizes()).containsExactly("S", "M", "L");
         assertThat(row.gender()).isEqualTo("UNISEX");
         assertThat(row.launchedAt()).isEqualTo(LAUNCHED_AT);
     }

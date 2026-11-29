@@ -168,10 +168,12 @@ CREATE TABLE catalog.listing_variant (
   image_alt        varchar(200) NOT NULL,
   price            bigint NOT NULL,
   compare_at_price bigint,
+  discount_percent smallint NOT NULL,      -- % giảm (SRS-CAT-05), product tính sẵn lúc dựng bảng
   gender           varchar(8) NOT NULL,
   category_ids     uuid[] NOT NULL,        -- danh mục chính, phụ và mọi tổ tiên của chúng
   launched_at      timestamptz NOT NULL,
   color_count      smallint NOT NULL,      -- số màu hiển thị của mẫu, cho nhãn "3 màu"
+  sizes            text[] NOT NULL,        -- mọi size theo thứ tự hiển thị, cho facet size (SRS-CAT-11)
   in_stock_sizes   text[] NOT NULL,        -- size còn hàng (SRS-DEC-05); biến thể mới: rỗng (tồn kho 0)
   search_text      text NOT NULL           -- tên + màu + tên danh mục, bỏ dấu, chữ thường
 );
@@ -181,6 +183,8 @@ CREATE INDEX ON catalog.listing_variant USING gin (search_text gin_trgm_ops);
 CREATE INDEX ON catalog.listing_variant (launched_at DESC, variant_id);
 CREATE INDEX ON catalog.listing_variant (price, launched_at DESC);
 ```
+
+`sizes` và `discount_percent` thêm ở FS-15 (migration riêng). `sizes` cần cho facet size: phải trả cả size hết hàng (count 0) và biết thứ tự size của từng màu, mà `in_stock_sizes` thiếu size hết hàng nên mất thứ tự. `discount_percent` lưu sẵn để công thức SRS-CAT-05 chỉ nằm ở product.
 
 **SRS-CAT-10.** Cập nhật bảng đọc:
 
@@ -297,7 +301,28 @@ Response:
 }
 ```
 
-**Số đếm của mỗi lựa chọn** tính với mọi bộ lọc đang áp dụng **trừ** nhóm của chính nó (để chọn thêm size vẫn thấy số đúng). Lựa chọn có `count = 0` vẫn trả về để frontend hiển thị bị vô hiệu (US-02 #4). Thứ tự size theo `size_sort` nhỏ nhất của size đó.
+**Số đếm của mỗi lựa chọn** tính với mọi bộ lọc đang áp dụng **trừ** nhóm của chính nó (để chọn thêm size vẫn thấy số đúng). Lựa chọn có `count = 0` vẫn trả về để frontend hiển thị bị vô hiệu (US-02 #4). Thứ tự size ghép từ thứ tự size của các màu (xem dưới).
+
+- **Lựa chọn của từng nhóm** lấy từ mọi dòng của danh mục, bỏ qua bộ lọc: `size` là mọi giá trị trong cột `sizes` (cả size hết hàng ở mọi màu, `count = 0`); `color` theo thứ tự 14 nhóm màu (SRS-CAT-03), `label` tiếng Việt; `gender` theo thứ tự `MEN`, `WOMEN`, `KIDS`, không có `label` (frontend dịch); `subcategory` là **mọi** danh mục con trực tiếp đang hiển thị theo thứ tự admin đặt, `value` là slug, `label` là tên.
+- **Đếm `gender`:** đếm theo giá trị thô rồi cộng `UNISEX` vào cả `MEN` và `WOMEN` (cùng luật với bộ lọc). Lựa chọn có mặt khi danh mục có hàng nó khớp.
+- **`facets.price`:** `min`, `max` của các dòng khớp mọi bộ lọc trừ giá; không có dòng nào thì bỏ trường.
+- **Thứ tự size:** `size_sort` chỉ là vị trí size trong danh sách của **từng màu** (bắt đầu từ 0 ở mỗi màu), không phải thứ tự chung. Lấy vị trí nhỏ nhất thì sai: màu Đen S, M, L, XL và màu Navy M, L, XL cho S và M cùng vị trí đầu. Cách làm: mỗi màu cho các cặp "đứng trước" (S trước M, M trước L…), ghép lại thành đồ thị và **sắp xếp tô-pô** (`SizeOrder` trong domain listing). Khi nhiều size cùng lấy được thì ưu tiên size vừa mới lấy được, rồi size xuất hiện trước (chuỗi size nhiều màu dùng nhất đứng trước), để nhóm size áo, quần, giày đi liền nhau. Dữ liệu mâu thuẫn tạo vòng thì phá vòng bằng size xuất hiện sớm nhất.
+- **`items[].imageUrl`:** hiện mọi ảnh là ảnh mẫu khoá `sample/…`, Storefront phục vụ tĩnh, nên API ghép `/` + khoá. Đổi sang URL của `common.media` khi có (SRS-CAT-17).
+
+**Kiểm dữ liệu vào** (sai → 400 `VALIDATION_FAILED`, kèm `errors[].field`):
+
+| Tham số | Luật |
+|---|---|
+| `category_path` | Bắt buộc ở FS-15 (`q` không kèm danh mục làm ở FS-16). Có mà sai định dạng, không có hoặc đang ẩn → 404 `NOT_FOUND`, như `categories/resolve` |
+| `size` | Tối đa 20 giá trị, mỗi giá trị 1 – 20 ký tự |
+| `color`, `gender`, `sort` | Đúng tên hằng (`gender` không nhận `UNISEX`). Frontend tự bỏ giá trị lạ khi đọc URL của khách, nên giá trị lạ tới API là lỗi phía gọi |
+| `price_min`, `price_max` | Số nguyên ≥ 0, `price_min ≤ price_max` |
+| `subcategory` | Tối đa 20 giá trị, mỗi giá trị 1 – 100 ký tự. Slug **không phải** con trực tiếp đang hiển thị thì **bỏ qua** (không 400): URL cũ còn slug của danh mục đã đổi tên hay đã ẩn vẫn ra kết quả |
+| `page`, `per_page` | `page` 1 – 10.000; `per_page` 1 – 48, mặc định 24 (SRS 01 mục 2). `page` vượt `totalPages` → 200, `items` rỗng, vẫn có `totalItems` và `facets` |
+
+Giới hạn số giá trị lặp để một URL bịa không dựng được câu SQL quá lớn.
+
+**Thiết kế** (context `catalog.listing`): `ListingController` nhận `ListingRequest` (`@ModelAttribute`, `@BindParam` cho tên `snake_case`) → `ListingQueryUseCase.listings(ListingQuery)`. Service lấy `CategoryScope` qua `CategoryScopePort` (adapter gọi `CategoryQueryUseCase.findVisibleByPath`, SRS-CODE-37), dựng `ListingCriteria.of(scope, filter)` (giải slug, mở rộng `UNISEX`), đọc `ListingReadPort.findPage` và `countFacets`, ghép facet bằng `ListingFacetPolicy`. Adapter dựng SQL theo nhóm lọc đang bật; facet dùng CTE gắn cờ khớp từng nhóm cho mỗi dòng (`m_size`, `m_color`…) rồi `count(*) FILTER (WHERE <mọi cờ trừ cờ của nhóm>)`.
 
 **SRS-CAT-12. Tìm kiếm** (US-04):
 

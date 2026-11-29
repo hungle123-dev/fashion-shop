@@ -58,6 +58,7 @@ class ProductSnapshotAdapter implements ProductSnapshotPort {
                 ACTIVE.equals(variant.status()),
                 variant.price(),
                 variant.compareAtPrice(),
+                variant.discountPercent(),
                 cover == null ? null : new VariantSnapshot.CoverImage(cover.storageKey(), cover.alt()),
                 variant.sizes());
     }

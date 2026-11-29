@@ -114,6 +114,34 @@ class CategoryQueryServiceTest {
     }
 
     /** Port giả viết tay (SRS 12 mục 12): đủ đơn giản, không cần mock framework. */
+    // --- findVisibleByPath (FS-15, API danh sách) ---
+
+    @Test
+    void find_visible_tra_danh_muc_kem_mot_tang_con_dang_hien_thi() {
+        categories.outlines = List.of(
+                aRoot(1, "Nam", "nam"),
+                aChild(2, 1, "Giày", "nam/giay"),
+                aChild(3, 2, "Chạy bộ", "nam/giay/chay-bo"),
+                anOutline(4, 1, "Áo ẩn", "nam/ao-an", 0, false));
+
+        assertThat(service.findVisibleByPath("nam")).hasValueSatisfying(node -> {
+            assertThat(node.id()).isEqualTo(categoryId(1).value());
+            assertThat(node.children()).singleElement().satisfies(child -> {
+                assertThat(child.path()).isEqualTo("nam/giay");
+                assertThat(child.children()).isEmpty();
+            });
+        });
+    }
+
+    @Test
+    void find_visible_rong_khi_an_khong_co_hoac_path_rac() {
+        categories.outlines = List.of(aRoot(1, "Nam", "nam"), anOutline(2, 1, "Áo ẩn", "nam/ao-an", 0, false));
+
+        assertThat(service.findVisibleByPath("nam/ao-an")).isEmpty();
+        assertThat(service.findVisibleByPath("nu")).isEmpty();
+        assertThat(service.findVisibleByPath("Nam//X")).isEmpty();
+    }
+
     private static final class FakeCategoryReadPort implements CategoryReadPort {
         private List<CategoryOutline> outlines = List.of();
         private final Map<CategoryPath, CategoryId> redirects = new HashMap<>();

@@ -33,12 +33,12 @@ class ListingVariantJdbcAdapter implements ListingVariantPort {
     private static final String INSERT = """
             INSERT INTO catalog.listing_variant
               (variant_id, product_id, variant_code, url_path, product_name, color_name, color_family,
-               image_key, image_alt, price, compare_at_price, gender, category_ids, launched_at,
-               color_count, in_stock_sizes, search_text)
+               image_key, image_alt, price, compare_at_price, discount_percent, gender, category_ids, launched_at,
+               color_count, sizes, in_stock_sizes, search_text)
             VALUES
               (:variantId, :productId, :variantCode, :urlPath, :productName, :colorName, :colorFamily,
-               :imageKey, :imageAlt, :price, :compareAtPrice, :gender, CAST(:categoryIds AS uuid[]), :launchedAt,
-               :colorCount, CAST(:inStockSizes AS text[]), :searchText)""";
+               :imageKey, :imageAlt, :price, :compareAtPrice, :discountPercent, :gender, CAST(:categoryIds AS uuid[]),
+               :launchedAt, :colorCount, CAST(:sizes AS text[]), CAST(:inStockSizes AS text[]), :searchText)""";
 
     private final JdbcClient jdbc;
 
@@ -76,10 +76,12 @@ class ListingVariantJdbcAdapter implements ListingVariantPort {
                     .param("imageAlt", row.imageAlt())
                     .param("price", row.price())
                     .param("compareAtPrice", row.compareAtPrice())
+                    .param("discountPercent", row.discountPercent())
                     .param("gender", row.gender())
                     .param("categoryIds", toTextArray(row.categoryIds()))
                     .param("launchedAt", row.launchedAt().atOffset(ZoneOffset.UTC))
                     .param("colorCount", row.colorCount())
+                    .param("sizes", row.sizes().toArray(String[]::new))
                     .param("inStockSizes", row.inStockSizes().toArray(String[]::new))
                     .param("searchText", row.searchText().value())
                     .update();

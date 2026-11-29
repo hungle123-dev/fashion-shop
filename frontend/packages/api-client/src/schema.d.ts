@@ -64,10 +64,143 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/listings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Danh sách sản phẩm theo danh mục, có lọc, sắp xếp, chia trang (SRS-CAT-11)
+         * @description Mỗi màu đang bán một thẻ (US-01 #4). Gồm sản phẩm của danh mục và mọi danh mục con (US-01 #2).
+         *     Giữa các nhóm lọc là "và", trong một nhóm là "hoặc" (US-02 #2, #3).
+         *     Giá trị sai định dạng → 400 VALIDATION_FAILED; frontend tự bỏ giá trị lạ khi đọc URL của khách.
+         *     Trang vượt quá totalPages → 200 với items rỗng (vẫn có totalItems, facets).
+         *     Khách chưa đăng nhập gọi được.
+         */
+        get: operations["getListings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * @description 14 nhóm màu (SRS-CAT-03)
+         * @enum {string}
+         */
+        ColorFamily: "BLACK" | "WHITE" | "GREY" | "BEIGE" | "BROWN" | "RED" | "PINK" | "ORANGE" | "YELLOW" | "GREEN" | "BLUE" | "NAVY" | "PURPLE" | "MULTI";
+        /**
+         * @description Lựa chọn đối tượng khi lọc. Không có UNISEX vì hàng UNISEX hiện ở cả MEN lẫn WOMEN
+         * @enum {string}
+         */
+        GenderFilter: "MEN" | "WOMEN" | "KIDS";
+        ListingPage: {
+            items: components["schemas"]["ListingItem"][];
+            /** @example 1 */
+            page: number;
+            /** @example 24 */
+            perPage: number;
+            /**
+             * Format: int64
+             * @example 100
+             */
+            totalItems: number;
+            /**
+             * @description 0 khi không có kết quả
+             * @example 5
+             */
+            totalPages: number;
+            facets: components["schemas"]["ListingFacets"];
+        };
+        /** @description Một thẻ sản phẩm, mỗi màu một thẻ */
+        ListingItem: {
+            /** @example x1a2b3 */
+            variantCode: string;
+            /**
+             * @description URL trang đầy đủ (có tiền tố /san-pham/), frontend dùng thẳng làm link
+             * @example /san-pham/ao-thun-chay-bo-den-x1a2b3
+             */
+            url: string;
+            /** @example Áo thun Chạy bộ */
+            productName: string;
+            /** @example Đen */
+            colorName: string;
+            /** @example /sample/x1a2b3-1.webp */
+            imageUrl: string;
+            imageAlt: string;
+            /**
+             * Format: int64
+             * @description Giá bán
+             * @example 750000
+             */
+            price: number;
+            /**
+             * Format: int64
+             * @description Giá gốc; bỏ khỏi body khi không giảm giá
+             * @example 1000000
+             */
+            compareAtPrice?: number;
+            /**
+             * @description 0 khi không giảm giá (SRS-CAT-05)
+             * @example 25
+             */
+            discountPercent: number;
+            /**
+             * @description Số màu đang hiển thị của mẫu
+             * @example 3
+             */
+            colorCount: number;
+        };
+        /**
+         * @description Số đếm của mỗi lựa chọn tính với mọi bộ lọc đang áp dụng trừ nhóm của chính nó.
+         *     Lựa chọn có count 0 vẫn trả về để frontend vô hiệu (US-02 #4).
+         */
+        ListingFacets: {
+            /** @description Mọi size có trong danh mục, theo thứ tự size; count là số thẻ còn hàng size đó */
+            size: components["schemas"]["FacetValue"][];
+            /** @description Theo thứ tự ColorFamily, có label tiếng Việt */
+            color: components["schemas"]["FacetValue"][];
+            /** @description Theo thứ tự MEN, WOMEN, KIDS; không có label (frontend tự dịch) */
+            gender: components["schemas"]["FacetValue"][];
+            /** @description Mọi danh mục con trực tiếp đang hiển thị, theo thứ tự admin đặt; value là slug, label là tên */
+            subcategory: components["schemas"]["FacetValue"][];
+            price?: components["schemas"]["PriceRange"];
+        };
+        FacetValue: {
+            /** @example BLACK */
+            value: string;
+            /**
+             * @description Bỏ khỏi body khi value đã là nhãn
+             * @example Đen
+             */
+            label?: string;
+            /**
+             * Format: int64
+             * @example 12
+             */
+            count: number;
+        };
+        /** @description Giá thấp nhất và cao nhất của các thẻ khớp mọi bộ lọc trừ giá. Bỏ khỏi body khi không có thẻ nào */
+        PriceRange: {
+            /**
+             * Format: int64
+             * @example 250000
+             */
+            min: number;
+            /**
+             * Format: int64
+             * @example 3500000
+             */
+            max: number;
+        };
         /** @description Kết quả giải path danh mục. Phân biệt hai nhánh bằng sự có mặt của redirectTo */
         CategoryResolution: components["schemas"]["CategoryFound"] | components["schemas"]["CategoryRedirect"];
         CategoryFound: {
@@ -214,6 +347,64 @@ export interface operations {
                 };
             };
             /** @description Thiếu tham số path (VALIDATION_FAILED) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Không có danh mục hiển thị ở path này (NOT_FOUND) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getListings: {
+        parameters: {
+            query: {
+                /** @description Path trần của danh mục đang xem. Thiếu → 400; sai định dạng, không có, đang ẩn → 404 */
+                category_path: string;
+                /** @description Lặp được, tối đa 20 giá trị. Thẻ có ít nhất một size đã chọn còn hàng (US-02 */
+                size?: string[];
+                /** @description Lặp được. Nhóm màu (SRS-CAT-03) */
+                color?: components["schemas"]["ColorFamily"][];
+                /** @description Giá bán thấp nhất, tính cả đầu này (US-02 */
+                price_min?: number;
+                /** @description Giá bán cao nhất, tính cả đầu này */
+                price_max?: number;
+                /** @description Lặp được. WOMEN khớp cả hàng UNISEX, MEN cũng vậy; KIDS chỉ khớp KIDS (US-02 */
+                gender?: components["schemas"]["GenderFilter"][];
+                /** @description Lặp được. Slug danh mục con trực tiếp của category_path; slug không phải con trực tiếp đang hiển thị thì bị bỏ qua */
+                subcategory?: string[];
+                /** @description Mặc định NEWEST (US-03 */
+                sort?: "NEWEST" | "PRICE_ASC" | "PRICE_DESC";
+                /** @description Bắt đầu từ 1 (SRS 01 mục 2) */
+                page?: number;
+                per_page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Một trang thẻ kèm facet */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListingPage"];
+                };
+            };
+            /** @description Thiếu category_path hoặc tham số sai định dạng (VALIDATION_FAILED) */
             400: {
                 headers: {
                     [name: string]: unknown;
