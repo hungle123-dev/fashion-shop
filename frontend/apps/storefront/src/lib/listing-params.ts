@@ -86,17 +86,19 @@ export function parseListingParams(params: SearchParams): ListingFilters {
 
 /**
  * Bộ lọc thành query string của trang (không có `?`). Bỏ giá trị mặc định (`sap-xep=moi-nhat`, `trang=1`) và luôn
- * ghi theo một thứ tự cố định: cùng bộ lọc thì cùng URL, cache và link chia sẻ khớp nhau.
+ * ghi theo một thứ tự cố định: cùng bộ lọc thì cùng URL, cache và link chia sẻ khớp nhau. Màu, đối tượng theo thứ tự
+ * enum; size, danh mục con không có thứ tự sẵn ở đây nên sắp theo mã ký tự (chỉ cần cố định, thứ tự hiển thị do facet
+ * quyết định).
  */
 export function toPageQuery(filters: ListingFilters): string {
   const query = new URLSearchParams();
-  for (const size of filters.sizes) query.append("size", size);
+  for (const size of [...filters.sizes].sort()) query.append("size", size);
   for (const color of sortBy(filters.colors, COLOR_SLUGS)) query.append("mau", COLOR_SLUGS[color]);
   if (filters.priceMin !== undefined || filters.priceMax !== undefined) {
     query.set("gia", `${filters.priceMin ?? ""}-${filters.priceMax ?? ""}`);
   }
   for (const gender of sortBy(filters.genders, GENDER_SLUGS)) query.append("doi-tuong", GENDER_SLUGS[gender]);
-  for (const slug of filters.subcategories) query.append("loai", slug);
+  for (const slug of [...filters.subcategories].sort()) query.append("loai", slug);
   if (filters.sort !== DEFAULT_SORT) query.set("sap-xep", SORT_SLUGS[filters.sort]);
   if (filters.page > 1) query.set("trang", String(filters.page));
   return query.toString();

@@ -14,8 +14,9 @@ type ListingNavigation = {
 const Context = createContext<ListingNavigation | null>(null);
 
 /**
- * Bộ lọc và ô sắp xếp chỉ đổi URL (`router.replace`, SRS-FE-06); server render lại trang với dữ liệu mới. Không gọi
- * API từ trình duyệt: URL luôn là nguồn chuẩn, chia sẻ link là thấy đúng kết quả (US-02 #6).
+ * Bộ lọc và ô sắp xếp chỉ đổi URL (`router.replace`, SRS-FE-06); server render lại trang với dữ liệu mới. Kết quả
+ * trang không lấy từ trình duyệt: URL luôn là nguồn chuẩn, chia sẻ link là thấy đúng kết quả (US-02 #6). Trình duyệt
+ * chỉ gọi API để đếm số cho bản nháp trong ngăn kéo (`FilterDrawer`).
  *
  * `useTransition` cho biết lúc đang chờ server để làm mờ lưới (`PendingArea`). Không dùng `loading.tsx`: nó bọc cả
  * trang trong Suspense, làm hỏng mã 404 và 308 của trang danh mục (SRS-FE-24).

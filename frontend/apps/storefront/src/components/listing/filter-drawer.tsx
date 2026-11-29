@@ -64,16 +64,23 @@ export function FilterDrawer({ open, onClose, categoryPath, facets, totalItems }
   const effective: ListingFilters = withPrice(draft, priceError === null ? priceMin : undefined, priceError === null ? priceMax : undefined);
 
   const apiQuery = toApiQuery(categoryPath, { ...effective, page: 1 }, 1);
+  // Bản nháp trùng bộ lọc đang áp dụng (vừa mở, hoặc chọn rồi bỏ lại): số đếm server đã trả cùng trang, không gọi lại
+  const appliedQuery = toApiQuery(categoryPath, { ...filters, page: 1 }, 1);
+  const isApplied = apiQuery === appliedQuery;
   const debouncedQuery = useDebounced(apiQuery, 250);
   const live = useQuery({
     queryKey: ["listings", debouncedQuery],
     queryFn: ({ signal }) => fetchListingPage(debouncedQuery, signal),
-    enabled: open,
+    enabled: open && debouncedQuery !== appliedQuery,
     placeholderData: keepPreviousData,
+    // Mặc định thử lại 3 lần (chờ ~7 giây): số đếm chỉ để tham khảo, lỗi thì báo ngay cho khách áp dụng luôn
+    retry: false,
   });
-  const liveFacets = live.data?.facets ?? facets;
-  const liveTotal = live.data?.totalItems ?? totalItems;
-  const counting = live.isFetching || debouncedQuery !== apiQuery;
+  const counting = !isApplied && (live.isFetching || debouncedQuery !== apiQuery);
+  // Đếm lỗi: không chặn khách, vẫn cho áp dụng, server sẽ render kết quả thật
+  const countFailed = !isApplied && !counting && live.isError;
+  const liveFacets = isApplied ? facets : (live.data?.facets ?? facets);
+  const liveTotal = isApplied ? totalItems : (live.data?.totalItems ?? totalItems);
 
   function toggle(group: MultiValueGroup, value: string) {
     setDraft((current) => toggleValue(current, group, value));
@@ -209,6 +216,13 @@ export function FilterDrawer({ open, onClose, categoryPath, facets, totalItems }
       </div>
 
       <footer className="grid grid-cols-2 gap-3 border-t border-neutral-200 px-5 py-4">
+        {/* Chỉ đọc số cuối cùng cho trình đọc màn hình, không đọc "Đang đếm…" sau mỗi lần chọn */}
+        <p aria-live="polite" className="sr-only">
+          {counting ? "" : countFailed ? "Không đếm được số sản phẩm." : `${liveTotal} sản phẩm phù hợp.`}
+        </p>
+        {countFailed && (
+          <p className="col-span-2 text-sm text-neutral-600">Không đếm được số sản phẩm, bạn vẫn có thể xem kết quả.</p>
+        )}
         <button
           type="button"
           onClick={clearAll}
@@ -219,11 +233,16 @@ export function FilterDrawer({ open, onClose, categoryPath, facets, totalItems }
         <button
           type="button"
           onClick={apply}
-          disabled={priceError !== null || (!counting && liveTotal === 0)}
-          aria-live="polite"
+          disabled={priceError !== null || (!counting && !countFailed && liveTotal === 0)}
           className="min-h-12 rounded-full bg-neutral-900 text-sm font-semibold text-white hover:bg-neutral-700 disabled:cursor-not-allowed disabled:bg-neutral-400"
         >
-          {counting ? "Đang đếm…" : liveTotal === 0 ? "Không có sản phẩm" : `Xem ${liveTotal} sản phẩm`}
+          {counting
+            ? "Đang đếm…"
+            : countFailed
+              ? "Xem kết quả"
+              : liveTotal === 0
+                ? "Không có sản phẩm"
+                : `Xem ${liveTotal} sản phẩm`}
         </button>
       </footer>
     </dialog>
