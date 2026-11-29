@@ -206,14 +206,13 @@ Bỏ dấu: chuẩn hoá NFD, bỏ dấu kết hợp, `đ` → `d`, chữ thư�
 | `GET /api/v1/categories/resolve?path=nam/giay` | SRS-CAT-07. Trả danh mục, `breadcrumb`, danh mục con, SEO. Chuyển hướng → `{ "redirectTo": "/danh-muc/…" }` |
 | `GET /api/v1/listings` | SRS-CAT-11 |
 | `GET /api/v1/variants/{code}` | SRS-CAT-13 |
-| `GET /api/v1/categories/featured` | Danh mục cấp 1, dùng cho gợi ý khi tìm không có kết quả (US-04 #3) |
 | `GET /api/v1/sitemap-entries` | Danh mục hiển thị, biến thể mở được (SRS-CAT-02, trừ `DISCONTINUED`), kèm `updatedAt` |
 
 API nào thuộc context nào (SRS 12 SRS-CODE-36). Chiều phụ thuộc `listing → product → category` quyết định chỗ đặt: API cần dữ liệu của nhiều context đặt ở context phía trên cùng, để không sinh vòng (ARCH-20).
 
 | Context | API |
 |---|---|
-| `category` | `categories/tree`, `categories/resolve`, `categories/featured` |
+| `category` | `categories/tree`, `categories/resolve` |
 | `listing` | `listings`, `variants/{code}` (cần `listing_variant.in_stock_sizes`, xem SRS-CAT-13), `sitemap-entries` (cần cả danh mục và biến thể) |
 | `product` | API quản trị sản phẩm, biến thể, SKU, bảng size (mục 7) |
 
@@ -272,14 +271,14 @@ Test của lát C1, C2 (SRS-TST-01, SRS 12 mục 12):
 
 | Tham số | Ý nghĩa |
 |---|---|
-| `category_path` | Danh mục đang xem; gồm sản phẩm của nó và mọi danh mục con (US-01 #2) |
+| `category_path` | Danh mục đang xem; gồm sản phẩm của nó và mọi danh mục con (US-01 #2). Không có thì tìm trên mọi danh mục |
 | `q` | Từ khoá (SRS-CAT-12). Cần ít nhất một trong `category_path`, `q` |
 | `size` (lặp) | Biến thể có **ít nhất một** size đã chọn **còn hàng** (`in_stock_sizes && :sizes`, US-02 #1, #2) |
 | `color` (lặp) | `color_family` thuộc tập đã chọn |
 | `price_min`, `price_max` | `price` trong khoảng, tính cả hai đầu (US-02 #7) |
 | `gender` (lặp) | `WOMEN` khớp `WOMEN` hoặc `UNISEX`; `MEN` khớp `MEN` hoặc `UNISEX`; `KIDS` chỉ khớp `KIDS` (US-02 #8) |
 | `subcategory` (lặp) | slug danh mục con trực tiếp của `category_path` |
-| `sort` | `NEWEST` (mặc định, US-03 #1), `PRICE_ASC`, `PRICE_DESC`. Thứ tự phụ: `launched_at DESC`, rồi `variant_id` (US-03 #2) |
+| `sort` | `NEWEST` (mặc định khi không có `q`, US-03 #1), `PRICE_ASC`, `PRICE_DESC`, `RELEVANCE` (chỉ khi có `q`, mặc định khi có `q`, SRS-CAT-12). Thứ tự phụ: `launched_at DESC`, rồi `variant_id` (US-03 #2) |
 
 Giữa các nhóm là "và", trong một nhóm là "hoặc" (US-02 #2, #3).
 
@@ -303,7 +302,8 @@ Response:
 
 **Số đếm của mỗi lựa chọn** tính với mọi bộ lọc đang áp dụng **trừ** nhóm của chính nó (để chọn thêm size vẫn thấy số đúng). Lựa chọn có `count = 0` vẫn trả về để frontend hiển thị bị vô hiệu (US-02 #4). Thứ tự size ghép từ thứ tự size của các màu (xem dưới).
 
-- **Lựa chọn của từng nhóm** lấy từ mọi dòng của danh mục, bỏ qua bộ lọc: `size` là mọi giá trị trong cột `sizes` (cả size hết hàng ở mọi màu, `count = 0`); `color` theo thứ tự 14 nhóm màu (SRS-CAT-03), `label` tiếng Việt; `gender` theo thứ tự `MEN`, `WOMEN`, `KIDS`, không có `label` (frontend dịch); `subcategory` là **mọi** danh mục con trực tiếp đang hiển thị theo thứ tự admin đặt, `value` là slug, `label` là tên.
+- **Lựa chọn của từng nhóm** lấy từ mọi dòng của danh mục, bỏ qua bộ lọc: `size` là mọi giá trị trong cột `sizes` (cả size hết hàng ở mọi màu, `count = 0`); `color` theo thứ tự 14 nhóm màu (SRS-CAT-03), `label` tiếng Việt; `gender` theo thứ tự `MEN`, `WOMEN`, `KIDS`, không có `label` (frontend dịch); `subcategory` là **mọi** danh mục con trực tiếp đang hiển thị theo thứ tự admin đặt, `value` là slug, `label` là tên; không có `category_path` thì `[]`.
+- **Có `q`:** "mọi dòng" ở trên là mọi dòng khớp từ khoá (và danh mục, nếu có). Từ khoá thu hẹp phạm vi chứ không phải một nhóm lọc, nên số đếm của mọi nhóm đều tính trong phạm vi đó.
 - **Đếm `gender`:** đếm theo giá trị thô rồi cộng `UNISEX` vào cả `MEN` và `WOMEN` (cùng luật với bộ lọc). Lựa chọn có mặt khi danh mục có hàng nó khớp.
 - **`facets.price`:** `min`, `max` của các dòng khớp mọi bộ lọc trừ giá; không có dòng nào thì bỏ trường.
 - **Thứ tự size:** `size_sort` chỉ là vị trí size trong danh sách của **từng màu** (bắt đầu từ 0 ở mỗi màu), không phải thứ tự chung. Lấy vị trí nhỏ nhất thì sai: màu Đen S, M, L, XL và màu Navy M, L, XL cho S và M cùng vị trí đầu. Cách làm: mỗi màu cho các cặp "đứng trước" (S trước M, M trước L…), ghép lại thành đồ thị và **sắp xếp tô-pô** (`SizeOrder` trong domain listing). Khi nhiều size cùng lấy được thì ưu tiên size vừa mới lấy được, rồi size xuất hiện trước (chuỗi size nhiều màu dùng nhất đứng trước), để nhóm size áo, quần, giày đi liền nhau. Dữ liệu mâu thuẫn tạo vòng thì phá vòng bằng size xuất hiện sớm nhất.
@@ -313,11 +313,11 @@ Response:
 
 | Tham số | Luật |
 |---|---|
-| `category_path` | Bắt buộc ở FS-15 (`q` không kèm danh mục làm ở FS-16). Có mà sai định dạng, không có hoặc đang ẩn → 404 `NOT_FOUND`, như `categories/resolve` |
+| `category_path`, `q` | Cần ít nhất một trong hai. `category_path` có mà sai định dạng, không có hoặc đang ẩn → 404 `NOT_FOUND`, như `categories/resolve`. `q`: xem SRS-CAT-12 |
 | `size` | Tối đa 20 giá trị, mỗi giá trị 1 – 20 ký tự |
-| `color`, `gender`, `sort` | Đúng tên hằng (`gender` không nhận `UNISEX`). Frontend tự bỏ giá trị lạ khi đọc URL của khách, nên giá trị lạ tới API là lỗi phía gọi |
+| `color`, `gender`, `sort` | Đúng tên hằng (`gender` không nhận `UNISEX`; `sort=RELEVANCE` cần `q`). Frontend tự bỏ giá trị lạ khi đọc URL của khách, nên giá trị lạ tới API là lỗi phía gọi |
 | `price_min`, `price_max` | Số nguyên ≥ 0, `price_min ≤ price_max` |
-| `subcategory` | Tối đa 20 giá trị, mỗi giá trị 1 – 100 ký tự. Slug **không phải** con trực tiếp đang hiển thị thì **bỏ qua** (không 400): URL cũ còn slug của danh mục đã đổi tên hay đã ẩn vẫn ra kết quả |
+| `subcategory` | Tối đa 20 giá trị, mỗi giá trị 1 – 100 ký tự. Slug **không phải** con trực tiếp đang hiển thị thì **bỏ qua** (không 400): URL cũ còn slug của danh mục đã đổi tên hay đã ẩn vẫn ra kết quả. Không có `category_path` thì bỏ qua cả nhóm |
 | `page`, `per_page` | `page` 1 – 10.000; `per_page` 1 – 48, mặc định 24 (SRS 01 mục 2). `page` vượt `totalPages` → 200, `items` rỗng, vẫn có `totalItems` và `facets` |
 
 Giới hạn số giá trị lặp để một URL bịa không dựng được câu SQL quá lớn.
@@ -326,11 +326,12 @@ Giới hạn số giá trị lặp để một URL bịa không dựng được 
 
 **SRS-CAT-12. Tìm kiếm** (US-04):
 
-1. Bỏ khoảng trắng đầu cuối; rỗng → 400 (frontend đã chặn, US-04 #4). Cắt còn 100 ký tự (US-04 #5).
-2. Bỏ dấu, chữ thường, tách theo khoảng trắng, tối đa 8 từ.
-3. Một biến thể khớp khi `search_text` chứa **mọi** từ (`ILIKE '%từ%'`, dùng chỉ mục trigram).
-4. Có `q` mà không chọn `sort`: sắp theo độ giống (`similarity(search_text, :q)` giảm dần), rồi mới nhất.
-5. Dùng chung bộ lọc, sắp xếp, chia trang với SRS-CAT-11 (US-04 #2).
+1. Bỏ khoảng trắng đầu cuối, cắt còn 100 ký tự (US-04 #5), rồi chuẩn hoá. Rỗng **sau khi chuẩn hoá** (chỉ khoảng trắng, hay chỉ dấu kết hợp như `\u0301`) → 400 `VALIDATION_FAILED` (frontend đã chặn, US-04 #4): nếu để lọt, từ khoá không còn từ nào và trả về cả catalog.
+2. Bỏ dấu, chữ thường (`SearchText.normalize`), tách theo khoảng trắng, bỏ từ trùng, tối đa 8 từ (`SearchTerms` trong domain listing).
+3. Một biến thể khớp khi `search_text` chứa **mọi** từ (`ILIKE '%từ%'`, dùng chỉ mục trigram). Ký tự `\`, `%`, `_` trong từ được thoát: khách gõ "50%" không biến `%` thành ký tự đại diện.
+4. Có `q` mà không chọn `sort`: `RELEVANCE`, sắp theo độ giống (`similarity(search_text, :q)` giảm dần, `:q` là các từ ghép bằng khoảng trắng), rồi mới nhất, rồi `variant_id`.
+5. Dùng chung bộ lọc, sắp xếp, chia trang với SRS-CAT-11 (US-04 #2). Từ khoá thu hẹp phạm vi, facet tính trong phạm vi đó (SRS-CAT-11).
+6. Không có kết quả: Storefront gợi ý các danh mục cấp 1 lấy từ `categories/tree` (US-04 #3), không cần API riêng.
 
 **SRS-CAT-13. Chi tiết biến thể** `GET /api/v1/variants/{code}`:
 

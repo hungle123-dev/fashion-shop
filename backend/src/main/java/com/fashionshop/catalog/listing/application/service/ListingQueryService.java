@@ -20,15 +20,18 @@ import com.fashionshop.catalog.listing.domain.valueobject.ListingCriteria;
 import com.fashionshop.catalog.listing.domain.valueobject.ListingFacets;
 import com.fashionshop.catalog.listing.domain.valueobject.ListingFilter;
 import com.fashionshop.catalog.listing.domain.valueobject.ListingPage;
+import com.fashionshop.catalog.listing.domain.valueobject.SearchTerms;
 import java.util.HashSet;
 import java.util.List;
 import java.util.stream.Collectors;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Trang danh sách: giải danh mục, dựng bộ lọc, đọc một trang và số đếm facet.
+ * Trang danh sách và tìm kiếm: giải danh mục (nếu có), tách từ khoá (nếu có), dựng bộ lọc, đọc một trang và số đếm
+ * facet.
  *
  * <p>Một lần tải trang chạy khoảng 8 câu SQL. Ở mức mặc định {@code READ COMMITTED} của PostgreSQL, <b>mỗi câu</b> chụp
  * dữ liệu riêng: một lần dựng lại bảng đọc commit chen giữa thì {@code totalItems} đếm bản cũ còn trang lấy bản mới.
@@ -52,13 +55,21 @@ class ListingQueryService implements ListingQueryUseCase {
     @Override
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public ListingPageView listings(ListingQuery query) {
-        CategoryScope scope = categories
-                .findVisible(query.categoryPath())
-                .orElseThrow(() -> new ListingCategoryNotFoundException(query.categoryPath()));
-        ListingCriteria criteria = ListingCriteria.of(scope, toFilter(query));
+        String path = query.categoryPath();
+        @Nullable
+        CategoryScope scope = path == null
+                ? null
+                : categories.findVisible(path).orElseThrow(() -> new ListingCategoryNotFoundException(path));
+        String q = query.q();
+        @Nullable SearchTerms terms = q == null ? null : SearchTerms.parse(q);
+        ListingSort sort = ListingSort.valueOf(query.sort());
+        if (sort == ListingSort.RELEVANCE && terms == null) {
+            throw new IllegalArgumentException("RELEVANCE cần từ khoá"); // tầng web đã chặn (400)
+        }
+        ListingCriteria criteria = ListingCriteria.of(scope, terms, toFilter(query));
 
         long offset = (long) (query.page() - 1) * query.perPage();
-        ListingPage page = listing.findPage(criteria, ListingSort.valueOf(query.sort()), offset, query.perPage());
+        ListingPage page = listing.findPage(criteria, sort, offset, query.perPage());
         ListingFacets facets = new ListingFacetPolicy(scope).facets(listing.countFacets(criteria));
 
         return new ListingPageView(

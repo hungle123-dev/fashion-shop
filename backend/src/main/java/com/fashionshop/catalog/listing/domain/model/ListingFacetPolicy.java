@@ -6,16 +6,19 @@ import com.fashionshop.catalog.listing.domain.valueobject.ListingFacets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Ghép số đếm thô thành facet trả khách (SRS-CAT-11, US-02 #4): sắp size theo {@link SizeOrder}, sắp màu theo thứ tự {@link ColorFamily} kèm nhãn, cộng
- * hàng UNISEX vào cả Nam lẫn Nữ, liệt kê mọi danh mục con đang hiển thị theo thứ tự admin đặt.
+ * hàng UNISEX vào cả Nam lẫn Nữ, liệt kê mọi danh mục con đang hiển thị theo thứ tự admin đặt. Tìm kiếm không kèm
+ * danh mục thì facet danh mục con rỗng.
  */
 public class ListingFacetPolicy {
 
-    private final CategoryScope scope;
+    private final @Nullable CategoryScope scope;
 
-    public ListingFacetPolicy(CategoryScope scope) {
+    /** @param scope danh mục đang xem; null khi tìm kiếm trên mọi danh mục */
+    public ListingFacetPolicy(@Nullable CategoryScope scope) {
         this.scope = scope;
     }
 
@@ -27,13 +30,18 @@ public class ListingFacetPolicy {
                         .toList(),
                 colors(counts.colors()),
                 genders(counts.genders()),
-                scope.children().stream()
-                        .map(child -> new ListingFacets.Value(
-                                child.slug(),
-                                child.name(),
-                                counts.subcategories().getOrDefault(child.id(), 0L)))
-                        .toList(),
+                subcategories(counts),
                 counts.price());
+    }
+
+    private List<ListingFacets.Value> subcategories(ListingFacetCounts counts) {
+        if (scope == null) {
+            return List.of();
+        }
+        return scope.children().stream()
+                .map(child -> new ListingFacets.Value(
+                        child.slug(), child.name(), counts.subcategories().getOrDefault(child.id(), 0L)))
+                .toList();
     }
 
     private static List<ListingFacets.Value> colors(Map<String, Long> counts) {

@@ -8,5 +8,7 @@ public enum ListingSort {
     /** Mặc định (US-03 #1). */
     NEWEST,
     PRICE_ASC,
-    PRICE_DESC
+    PRICE_DESC,
+    /** Độ giống với từ khoá giảm dần (SRS-CAT-12 #4). Chỉ có nghĩa khi có từ khoá; mặc định khi có từ khoá. */
+    RELEVANCE
 }

@@ -80,7 +80,7 @@ Task của FS-2: `docker compose config --quiet`; build image backend; kiểm he
 | FS-13 | Story | Mô hình sản phẩm: `product`, `variant`, `sku`, ảnh, bảng size; script dữ liệu mẫu cho dev | 02-catalog mục 2, SRS-CAT-01 – 05; S4 | Must | 5 | FS-10 | Done |
 | FS-14 | Story | Bảng đọc `listing_variant`, dựng lại toàn bộ (SRS-CAT-10) | SRS-CAT-09, 10 | Must | 3 | FS-13 | **Done** (`feat/catalog-listing-variant`) |
 | FS-15 | Story | Danh sách theo danh mục: lọc, sắp xếp, chia trang | US-01, US-02, US-03, US-05; SRS-CAT-11; SRS-FE-06 | Must | 5 | FS-11, FS-14 | **Done** (`feat/catalog-listings`) |
-| FS-16 | Story | Tìm kiếm | US-04; SRS-CAT-12 | Must | 2 | FS-15 | To Do |
+| FS-16 | Story | Tìm kiếm | US-04; SRS-CAT-12 | Must | 2 | FS-15 | **Done** (`feat/catalog-search`) |
 | FS-17 | Story | `inventory.stock`: bảng tồn kho, tạo dòng khi có SKU mới (nghe `SkuCreated`), tình trạng còn hàng `GET` công khai | SRS-INV-02 – 06; US-08 | Must | 3 | FS-13, FS-3 | To Do |
 | FS-18 | Story | Trang chi tiết sản phẩm: chi tiết biến thể, chuyển màu, chọn size và tình trạng | US-06, US-07, US-08; SRS-CAT-06, 13; SRS-INV-05 | Must | 3 | FS-14, FS-17 | To Do |
 | FS-19 | Story | Bảng size trên trang sản phẩm | US-09; SRS-CAT-18 | Should | 1 | FS-18 | To Do |
@@ -97,6 +97,11 @@ Task của FS-15, chia hai phần:
 
 - **15a** (xong, `feat/catalog-listings`): API `GET /api/v1/listings` ở context `catalog.listing`. Migration thêm cột `sizes`, `discount_percent` (facet size cần cả size hết hàng; công thức % giảm chỉ ở product). Category thêm `CategoryQueryUseCase.findVisibleByPath` (trả `Optional`, không ném lỗi của category). Domain: `ListingFilter` → `ListingCriteria` (giải slug danh mục con, mở rộng UNISEX qua `GenderFilter`), `ListingFacetPolicy` (nhãn màu, cộng UNISEX vào Nam và Nữ, mọi danh mục con), `ColorFamily` bản riêng kèm test so khớp với product, `SizeOrder` ghép thứ tự size từ các màu (sắp xếp tô-pô, vì `size_sort` chỉ là vị trí trong từng màu). SQL facet dùng CTE cờ `m_*`. Bắt buộc `category_path` (tìm kiếm không danh mục để FS-16).
 - **15b** (xong): trang `/danh-muc/[...path]` dùng API. `lib/listing-params.ts` đổi qua lại URL tiếng Việt ↔ bộ lọc ↔ query API, bỏ qua giá trị lạ (Vitest). Lưới thẻ, phân trang và trạng thái rỗng render trên server. Bộ lọc: thẻ bộ lọc đang áp dụng trên lưới (khảo sát mục 2.3) và ngăn kéo "Lọc & Sắp xếp" chọn trên bản nháp, đếm trực tiếp bằng TanStack Query, bấm "Xem N sản phẩm" mới đổi URL (`router.replace` trong `useTransition`, lưới mờ khi chờ). Bố cục ngăn kéo là bản tạm, nâng cấp khi đối chiếu được giao diện trang tham chiếu. Canonical và `noindex` theo SRS-FE-07. Cài Tailwind CSS 4 và Vitest cho storefront (SRS 10, SRS 11 đã chọn từ trước). Ảnh `unoptimized` tới khi có `common.media`.
+
+Task của FS-16 (`feat/catalog-search`):
+
+- **16a**: `GET /api/v1/listings` nhận `q`, `category_path` thành tuỳ chọn (cần ít nhất một). Domain `SearchTerms` (cắt 100 ký tự, bỏ dấu, tối đa 8 từ, bỏ trùng); từ khoá nằm trong **phạm vi** (WHERE của CTE facet), không phải một nhóm lọc. `ILIKE` thoát `\ % _`. Cách sắp `RELEVANCE` (`common.similarity`), chỉ hợp lệ khi có `q`, mặc định khi có `q`. Không có danh mục thì facet `subcategory` rỗng. Bỏ API `categories/featured` (trùng gốc của `categories/tree`).
+- **16b**: trang `/tim-kiem` (không cache, `noindex`), ô tìm kiếm dạng form thuần ở header và trang 404, gợi ý danh mục cấp 1 khi không có kết quả. Thanh lọc, ngăn kéo, lưới dùng chung với trang danh mục qua `ListingScope` (`category` hoặc `search`).
 
 **Mốc M2 xong khi:** từ menu vào danh mục, lọc, tìm, mở trang sản phẩm, chọn màu/size thấy tình trạng còn hàng; Lighthouse ≥ 90 trên trang danh mục (S7).
 

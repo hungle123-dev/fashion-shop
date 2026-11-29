@@ -21,6 +21,7 @@ import com.fashionshop.catalog.listing.domain.valueobject.ListingPage;
 import com.fashionshop.catalog.listing.domain.valueobject.ListingVariant;
 import com.fashionshop.catalog.listing.domain.valueobject.PriceRange;
 import com.fashionshop.catalog.listing.domain.valueobject.ProductId;
+import com.fashionshop.catalog.listing.domain.valueobject.SearchTerms;
 import com.fashionshop.catalog.listing.domain.valueobject.SearchText;
 import java.time.Duration;
 import java.util.List;
@@ -39,19 +40,29 @@ import org.springframework.context.annotation.Import;
  * <p>Bốn thẻ trong danh mục Nam, một thẻ ngoài (Nữ):
  *
  * <pre>
- * mã      danh mục        màu    đối tượng  giá      size     còn hàng  ra mắt
- * aodenn  Nam/Áo thun     BLACK  MEN        199.000  S M L    M         +0
- * aotrng  Nam/Áo thun     WHITE  MEN        299.000  S M L    S L       +1 ngày
- * giaden  Nam/Giày        BLACK  UNISEX     999.000  40 41    41        +2 ngày
- * giaxnv  Nam/Giày        NAVY   KIDS       299.000  40 41    (hết)     +3 ngày
- * nuaooo  Nữ/Áo           PINK   WOMEN      150.000  S M      S M       +4 ngày
+ * mã      danh mục        màu    đối tượng  giá      size     còn hàng  ra mắt   search_text
+ * aodenn  Nam/Áo thun     BLACK  MEN        199.000  S M L    M         +0       ao den
+ * aotrng  Nam/Áo thun     WHITE  MEN        299.000  S M L    S L       +1 ngày  ao thun trang
+ * giaden  Nam/Giày        BLACK  UNISEX     999.000  40 41    41        +2 ngày  giay chay bo den
+ * giaxnv  Nam/Giày        NAVY   KIDS       299.000  40 41    (hết)     +3 ngày  giay tre em giam 50% xanh navy
+ * nuaooo  Nữ/Áo           PINK   WOMEN      150.000  S M      S M       +4 ngày  ao thun hong 50_50
  * </pre>
+ *
+ * <p>{@code search_text} chọn để "den" sắp theo độ giống ra thứ tự ngược với mới nhất: "ao den" ngắn nên giống "den"
+ * hơn "giay chay bo den".
  */
 @DataJdbcTest
 @Import({TestcontainersConfiguration.class, ListingVariantJdbcAdapter.class, ListingReadJdbcAdapter.class})
 class ListingReadJdbcAdapterIT {
 
     private static final Set<CategoryId> NAM_CHILDREN = Set.of(NAM_AO_THUN, NAM_GIAY);
+
+    private static final Map<String, String> SEARCH_TEXT = Map.of(
+            "aodenn", "Áo Đen",
+            "aotrng", "Áo thun Trắng",
+            "giaden", "Giày chạy bộ Đen",
+            "giaxnv", "Giày trẻ em giảm 50% Xanh navy",
+            "nuaooo", "Áo thun Hồng 50_50");
 
     private final ListingVariantJdbcAdapter writer;
     private final ListingReadJdbcAdapter adapter;
@@ -204,6 +215,60 @@ class ListingReadJdbcAdapterIT {
                 .containsExactly("giaden");
     }
 
+    // ------------------------------------------------------------------ tìm kiếm
+
+    @Test
+    void US04_AC1_khop_moi_tu_tren_moi_danh_muc() {
+        ListingPage page = adapter.findPage(search("Áo THUN").build(), ListingSort.NEWEST, 0, 24);
+
+        assertThat(page.totalItems()).isEqualTo(2);
+        assertThat(codes(page)).containsExactly("nuaooo", "aotrng");
+    }
+
+    @Test
+    void tim_trong_danh_muc_la_va_voi_danh_muc() {
+        assertThat(codes(adapter.findPage(criteria(NAM).terms("thun").build(), ListingSort.NEWEST, 0, 24)))
+                .containsExactly("aotrng");
+    }
+
+    @Test
+    void ky_tu_dai_dien_cua_like_trong_tu_khoa_duoc_thoat() {
+        // Không thoát thì "50%" thành '%50%%', khớp cả "50_50"
+        assertThat(codes(adapter.findPage(search("50%").build(), ListingSort.NEWEST, 0, 24)))
+                .containsExactly("giaxnv");
+        // Không thoát thì "m_" khớp "em giam" (m rồi một ký tự bất kỳ)
+        assertThat(adapter.findPage(search("m_").build(), ListingSort.NEWEST, 0, 24)
+                        .totalItems())
+                .isZero();
+    }
+
+    @Test
+    void sap_theo_do_giong_roi_moi_nhat() {
+        assertThat(codes(adapter.findPage(search("den").build(), ListingSort.RELEVANCE, 0, 24)))
+                .containsExactly("aodenn", "giaden");
+        assertThat(codes(adapter.findPage(search("den").build(), ListingSort.NEWEST, 0, 24)))
+                .containsExactly("giaden", "aodenn");
+    }
+
+    @Test
+    void facet_chi_dem_trong_cac_dong_khop_tu_khoa() {
+        ListingFacetCounts counts =
+                adapter.countFacets(criteria(NAM).terms("giay").build());
+
+        assertThat(counts.colors()).containsOnly(Map.entry("BLACK", 1L), Map.entry("NAVY", 1L));
+        assertThat(counts.sizeSequences()).containsExactly(List.of("40", "41"));
+        assertThat(counts.subcategories()).containsOnly(Map.entry(NAM_GIAY, 2L));
+        assertThat(counts.price()).isEqualTo(new PriceRange(299_000, 999_000));
+    }
+
+    @Test
+    void tim_khong_kem_danh_muc_facet_tren_moi_danh_muc_khong_co_danh_muc_con() {
+        ListingFacetCounts counts = adapter.countFacets(search("ao").build());
+
+        assertThat(counts.colors()).containsOnly(Map.entry("BLACK", 1L), Map.entry("WHITE", 1L), Map.entry("PINK", 1L));
+        assertThat(counts.subcategories()).isEmpty();
+    }
+
     // ------------------------------------------------------------------ facet
 
     @Test
@@ -293,17 +358,22 @@ class ListingReadJdbcAdapterIT {
                 2,
                 sizes,
                 inStock,
-                SearchText.of("Sản phẩm " + code));
+                SearchText.of(SEARCH_TEXT.get(code)));
     }
 
     private static CriteriaBuilder criteria(CategoryId categoryId) {
         return new CriteriaBuilder(categoryId);
     }
 
+    private static CriteriaBuilder search(String q) {
+        return new CriteriaBuilder(null).terms(q);
+    }
+
     /** Dựng tiêu chí đã áp luật sẵn, để test SQL không phụ thuộc {@code ListingCriteria.of}. */
     private static final class CriteriaBuilder {
 
-        private final CategoryId categoryId;
+        private final @Nullable CategoryId categoryId;
+        private @Nullable SearchTerms terms;
         private Set<String> sizes = Set.of();
         private Set<ColorFamily> colors = Set.of();
         private @Nullable Long priceMin;
@@ -311,8 +381,13 @@ class ListingReadJdbcAdapterIT {
         private Set<String> genders = Set.of();
         private Set<CategoryId> subcategories = Set.of();
 
-        CriteriaBuilder(CategoryId categoryId) {
+        CriteriaBuilder(@Nullable CategoryId categoryId) {
             this.categoryId = categoryId;
+        }
+
+        CriteriaBuilder terms(String q) {
+            terms = SearchTerms.parse(q);
+            return this;
         }
 
         CriteriaBuilder sizes(String... values) {
@@ -344,13 +419,14 @@ class ListingReadJdbcAdapterIT {
         ListingCriteria build() {
             return new ListingCriteria(
                     categoryId,
+                    terms,
                     sizes,
                     colors,
                     priceMin,
                     priceMax,
                     genders,
                     subcategories,
-                    categoryId.equals(NAM) ? NAM_CHILDREN : Set.of());
+                    NAM.equals(categoryId) ? NAM_CHILDREN : Set.of());
         }
     }
 }

@@ -9,12 +9,15 @@ import com.fashionshop.catalog.listing.domain.valueobject.ListingCriteria;
 import com.fashionshop.catalog.listing.domain.valueobject.ListingFacetCounts;
 import com.fashionshop.catalog.listing.domain.valueobject.ListingPage;
 import com.fashionshop.catalog.listing.domain.valueobject.PriceRange;
+import com.fashionshop.catalog.listing.domain.valueobject.SearchTerms;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
@@ -30,15 +33,15 @@ import org.springframework.stereotype.Component;
  * ({@code m_size}, {@code m_color}...). Câu đếm của nhóm X ghép bằng {@code AND} mọi cờ trừ {@code m_X}, trong
  * {@code count(*) FILTER (WHERE ...)}. Dòng không khớp vẫn nằm trong nhóm nên lựa chọn có số 0 vẫn hiện (US-02 #4).
  *
+ * <p><b>Phạm vi</b> (danh mục và/hoặc từ khoá) nằm trong {@code WHERE} của CTE, không phải một cờ: lựa chọn của mọi
+ * nhóm lấy từ các dòng trong phạm vi (SRS-CAT-12 #5). Tìm "giày" thì facet màu chỉ đếm giày, không đếm áo.
+ *
  * <p>Mảng truyền dạng {@code String[]} rồi {@code CAST}, như {@code ListingVariantJdbcAdapter}.
  */
 @Component
 class ListingReadJdbcAdapter implements ListingReadPort {
 
     private static final String TABLE = "catalog.listing_variant";
-
-    /** Dùng chỉ mục GIN của {@code category_ids}: {@code @>} dùng được chỉ mục, {@code = ANY(...)} thì không. */
-    private static final String IN_SCOPE = "category_ids @> CAST(:scope AS uuid[])";
 
     private static final String CARD_COLUMNS = """
             variant_code, url_path, product_name, color_name, image_key, image_alt,
@@ -53,7 +56,7 @@ class ListingReadJdbcAdapter implements ListingReadPort {
     @Override
     public ListingPage findPage(ListingCriteria criteria, ListingSort sort, long offset, int limit) {
         Filters filters = Filters.of(criteria);
-        String where = " WHERE " + IN_SCOPE + filters.all();
+        String where = " WHERE " + filters.scope() + filters.all();
 
         long total = jdbc.sql("SELECT count(*) FROM " + TABLE + where)
                 .params(filters.params())
@@ -66,6 +69,12 @@ class ListingReadJdbcAdapter implements ListingReadPort {
         Map<String, Object> params = new HashMap<>(filters.params());
         params.put("limit", limit);
         params.put("offset", offset);
+        if (sort == ListingSort.RELEVANCE) {
+            params.put(
+                    "q",
+                    Objects.requireNonNull(criteria.terms(), "RELEVANCE cần từ khoá")
+                            .joined());
+        }
         List<ListingCard> cards = jdbc.sql("SELECT " + CARD_COLUMNS + " FROM " + TABLE + where + " ORDER BY "
                         + orderBy(sort) + " LIMIT :limit OFFSET :offset")
                 .params(params)
@@ -84,9 +93,13 @@ class ListingReadJdbcAdapter implements ListingReadPort {
         return new ListingPage(cards, total);
     }
 
-    /** Thứ tự phụ {@code launched_at DESC, variant_id} để thứ tự cố định giữa các trang (US-03 #2). */
+    /**
+     * Thứ tự phụ {@code launched_at DESC, variant_id} để thứ tự cố định giữa các trang (US-03 #2). {@code similarity}
+     * của {@code pg_trgm} nằm ở schema {@code common} (migration bật extension), nên ghi rõ schema.
+     */
     private static String orderBy(ListingSort sort) {
         return switch (sort) {
+            case RELEVANCE -> "common.similarity(search_text, :q) DESC, launched_at DESC, variant_id";
             case NEWEST -> "launched_at DESC, variant_id";
             case PRICE_ASC -> "price, launched_at DESC, variant_id";
             case PRICE_DESC -> "price DESC, launched_at DESC, variant_id";
@@ -97,7 +110,7 @@ class ListingReadJdbcAdapter implements ListingReadPort {
     public ListingFacetCounts countFacets(ListingCriteria criteria) {
         Filters filters = Filters.of(criteria);
         String scoped = "WITH scoped AS (SELECT sizes, in_stock_sizes, color_family, gender, price, category_ids, "
-                + filters.flagColumns() + " FROM " + TABLE + " WHERE " + IN_SCOPE + ") ";
+                + filters.flagColumns() + " FROM " + TABLE + " WHERE " + filters.scope() + ") ";
 
         Map<String, Long> sizes = new HashMap<>();
         jdbc.sql(scoped
@@ -178,15 +191,15 @@ class ListingReadJdbcAdapter implements ListingReadPort {
     }
 
     /**
-     * Điều kiện SQL của từng nhóm đang bật, cùng tham số. Nhóm không bật thì điều kiện là {@code TRUE}: bỏ qua nhóm đó
-     * mà không phải rẽ nhánh khi ghép câu.
+     * Điều kiện SQL của phạm vi và của từng nhóm đang bật, cùng tham số. Nhóm không bật thì điều kiện là {@code TRUE}:
+     * bỏ qua nhóm đó mà không phải rẽ nhánh khi ghép câu.
      */
-    private record Filters(Map<Group, String> conditions, Map<String, Object> params) {
+    private record Filters(String scope, Map<Group, String> conditions, Map<String, Object> params) {
 
         static Filters of(ListingCriteria criteria) {
             Map<Group, String> conditions = new EnumMap<>(Group.class);
             Map<String, Object> params = new HashMap<>();
-            params.put("scope", new String[] {criteria.categoryId().value().toString()});
+            String scope = scope(criteria, params);
 
             if (!criteria.sizes().isEmpty()) {
                 // US-02 #1: chỉ size còn hàng; && là "giao khác rỗng", dùng chỉ mục GIN của in_stock_sizes
@@ -217,7 +230,37 @@ class ListingReadJdbcAdapter implements ListingReadPort {
                 conditions.put(Group.SUBCATEGORY, "category_ids && CAST(:subcategories AS uuid[])");
                 params.put("subcategories", uuidArray(criteria.subcategoryIds()));
             }
-            return new Filters(conditions, params);
+            return new Filters(scope, conditions, params);
+        }
+
+        /**
+         * Danh mục: {@code @>} dùng được chỉ mục GIN của {@code category_ids}, {@code = ANY(...)} thì không. Từ khoá:
+         * mỗi từ một {@code ILIKE} (SRS-CAT-12 #3, khớp <b>mọi</b> từ), dùng chỉ mục trigram của {@code search_text}.
+         */
+        private static String scope(ListingCriteria criteria, Map<String, Object> params) {
+            List<String> parts = new ArrayList<>();
+            CategoryId categoryId = criteria.categoryId();
+            if (categoryId != null) {
+                parts.add("category_ids @> CAST(:scope AS uuid[])");
+                params.put("scope", new String[] {categoryId.value().toString()});
+            }
+            SearchTerms terms = criteria.terms();
+            if (terms != null) {
+                for (int i = 0; i < terms.words().size(); i++) {
+                    parts.add("search_text ILIKE :term" + i + " ESCAPE '\\'");
+                    params.put("term" + i, "%" + escapeLike(terms.words().get(i)) + "%");
+                }
+            }
+            return parts.isEmpty() ? "TRUE" : String.join(" AND ", parts);
+        }
+
+        /**
+         * Trong {@code LIKE}, {@code %} và {@code _} là ký tự đại diện. Khách gõ "50%" mà không thoát thì {@code %}
+         * khớp mọi chuỗi; thoát bằng dấu gạch ngược, nên chính dấu gạch ngược cũng phải thoát (và thoát nó trước, nếu
+         * không sẽ nhân đôi dấu vừa thêm cho {@code %}).
+         */
+        static String escapeLike(String word) {
+            return word.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
         }
 
         /** US-02 #7: tính cả hai đầu. */
