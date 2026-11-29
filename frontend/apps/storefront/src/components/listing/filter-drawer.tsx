@@ -1,6 +1,6 @@
 "use client";
 
-import type { FacetValue, ListingFacets, ListingPage, ListingSort } from "@shop/api-client";
+import type { FacetValue, ListingFacets, ListingPage } from "@shop/api-client";
 import { formatPrice } from "@shop/ui";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
@@ -10,6 +10,7 @@ import {
   type ListingFilters,
   type MultiValueGroup,
   SORT_LABELS,
+  sortOptions,
   toApiQuery,
   toggleValue,
 } from "@/lib/listing-params";
@@ -19,7 +20,6 @@ import { useListingNavigation } from "./listing-navigation";
 type Props = {
   open: boolean;
   onClose: () => void;
-  categoryPath: string;
   /** Facet của trang đang xem, dùng tới khi có số đếm mới cho bản nháp. */
   facets: ListingFacets;
   totalItems: number;
@@ -35,8 +35,8 @@ type Props = {
  * `<dialog>` mở bằng `showModal()`: trình duyệt tự giữ focus bên trong, Esc để đóng, trả focus về nút đã mở
  * (SRS-FE-02).
  */
-export function FilterDrawer({ open, onClose, categoryPath, facets, totalItems }: Props) {
-  const { filters, navigate } = useListingNavigation();
+export function FilterDrawer({ open, onClose, facets, totalItems }: Props) {
+  const { scope, filters, navigate } = useListingNavigation();
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const [draft, setDraft] = useState(filters);
@@ -63,9 +63,9 @@ export function FilterDrawer({ open, onClose, categoryPath, facets, totalItems }
       : null;
   const effective: ListingFilters = withPrice(draft, priceError === null ? priceMin : undefined, priceError === null ? priceMax : undefined);
 
-  const apiQuery = toApiQuery(categoryPath, { ...effective, page: 1 }, 1);
+  const apiQuery = toApiQuery(scope, { ...effective, page: 1 }, 1);
   // Bản nháp trùng bộ lọc đang áp dụng (vừa mở, hoặc chọn rồi bỏ lại): số đếm server đã trả cùng trang, không gọi lại
-  const appliedQuery = toApiQuery(categoryPath, { ...filters, page: 1 }, 1);
+  const appliedQuery = toApiQuery(scope, { ...filters, page: 1 }, 1);
   const isApplied = apiQuery === appliedQuery;
   const debouncedQuery = useDebounced(apiQuery, 250);
   const live = useQuery({
@@ -126,7 +126,7 @@ export function FilterDrawer({ open, onClose, categoryPath, facets, totalItems }
       <div className="flex-1 overflow-y-auto px-5">
         <Section title="Sắp xếp" summary={SORT_LABELS[draft.sort]} defaultOpen>
           <div role="radiogroup" aria-label="Sắp xếp" className="space-y-1">
-            {(Object.keys(SORT_LABELS) as ListingSort[]).map((sort) => (
+            {sortOptions(scope.kind).map((sort) => (
               <label key={sort} className="flex min-h-8 cursor-pointer items-center gap-3 text-sm">
                 <input
                   type="radio"

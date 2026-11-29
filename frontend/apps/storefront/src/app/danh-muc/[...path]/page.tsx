@@ -3,17 +3,16 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import { connection } from "next/server";
-import type { ReactNode } from "react";
 import { ListingNavigationProvider, PendingArea } from "@/components/listing/listing-navigation";
+import { EmptyState, ListingResults } from "@/components/listing/listing-results";
 import { ListingToolbar } from "@/components/listing/listing-toolbar";
-import { Pagination } from "@/components/listing/pagination";
-import { ProductCard } from "@/components/listing/product-card";
 import { resolveCategory } from "@/lib/category";
 import { fetchListings } from "@/lib/listing";
 import {
   clearFilters,
   isFiltered,
   type ListingFilters,
+  type ListingScope,
   parseListingParams,
   type SearchParams,
   toPageQuery,
@@ -34,8 +33,8 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   if (result === null || "redirectTo" in result) {
     return {}; // Trang sẽ là 404 hoặc chuyển hướng, metadata không dùng tới
   }
-  const filters = parseListingParams(await searchParams);
-  const filtered = isFiltered(filters);
+  const filters = parseListingParams(await searchParams, "category");
+  const filtered = isFiltered(filters, "category");
   // Cùng URL, cùng tuỳ chọn cache với lời gọi trong trang: Next.js chỉ gọi backend một lần mỗi request
   const listing = await fetchListings(result.id, result.path, filters);
   // Trang vượt quá số trang chỉ là link cũ, không có nội dung để index
@@ -69,7 +68,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
     permanentRedirect(result.redirectTo + toQueryString(query));
   }
 
-  const filters = parseListingParams(query);
+  const filters = parseListingParams(query, "category");
   const listing = await fetchListings(result.id, result.path, filters);
   if (listing === null) {
     notFound(); // Danh mục vừa bị ẩn giữa hai lời gọi
@@ -87,7 +86,8 @@ function CategoryView({
   listing: ListingPage;
   filters: ListingFilters;
 }) {
-  const filtered = isFiltered(filters);
+  const filtered = isFiltered(filters, "category");
+  const scope: ListingScope = { kind: "category", path: category.path };
   // Danh mục trống hẳn (không phải do lọc) thì bộ lọc không có gì để chọn
   const showFilters = listing.totalItems > 0 || filtered;
 
@@ -112,84 +112,31 @@ function CategoryView({
         </nav>
       )}
 
-      <ListingNavigationProvider filters={filters}>
+      <ListingNavigationProvider scope={scope} filters={filters}>
         <section aria-labelledby="ket-qua" className="mt-6">
           {/* US-01 #2: tổng số kết quả; đọc lại cho trình đọc màn hình khi bộ lọc đổi */}
           <h2 id="ket-qua" className="mb-3 text-sm text-neutral-600" aria-live="polite">
             {listing.totalItems} sản phẩm
           </h2>
-          {showFilters && (
-            <ListingToolbar categoryPath={category.path} facets={listing.facets} totalItems={listing.totalItems} />
-          )}
+          {showFilters && <ListingToolbar facets={listing.facets} totalItems={listing.totalItems} />}
           <PendingArea>
-            <Results category={category} listing={listing} filters={filters} filtered={filtered} />
+            <ListingResults
+              listing={listing}
+              filters={filters}
+              filtered={filtered}
+              hrefFor={(next) => pageHref(category.path, next)}
+              empty={
+                <EmptyState message="Danh mục này chưa có sản phẩm.">
+                  <Link href="/" className="font-medium underline">
+                    Về trang chủ
+                  </Link>
+                </EmptyState>
+              }
+            />
           </PendingArea>
         </section>
       </ListingNavigationProvider>
     </main>
-  );
-}
-
-/** Lưới thẻ, hoặc trạng thái rỗng kèm hành động tiếp theo (SRS-FE-01). */
-function Results({
-  category,
-  listing,
-  filters,
-  filtered,
-}: {
-  category: CategoryFound;
-  listing: ListingPage;
-  filters: ListingFilters;
-  filtered: boolean;
-}) {
-  if (listing.totalItems === 0) {
-    return filtered ? (
-      <EmptyState message="Không có sản phẩm phù hợp với bộ lọc đã chọn.">
-        <Link href={pageHref(category.path, clearFilters(filters))} className="font-medium underline">
-          Xoá tất cả bộ lọc
-        </Link>
-      </EmptyState>
-    ) : (
-      <EmptyState message="Danh mục này chưa có sản phẩm.">
-        <Link href="/" className="font-medium underline">
-          Về trang chủ
-        </Link>
-      </EmptyState>
-    );
-  }
-  if (listing.items.length === 0) {
-    // Trang vượt quá số trang (link cũ sau khi danh sách co lại): API trả 200, items rỗng
-    return (
-      <EmptyState message="Trang này không còn sản phẩm.">
-        <Link href={pageHref(category.path, { ...filters, page: 1 })} className="font-medium underline">
-          Về trang 1
-        </Link>
-      </EmptyState>
-    );
-  }
-  return (
-    <>
-      <ul className="grid grid-cols-2 gap-x-3 gap-y-8 sm:grid-cols-3 lg:grid-cols-4">
-        {listing.items.map((item, index) => (
-          // Hàng đầu tiên thường nằm trong màn hình đầu: tải ảnh sớm cho LCP (S7, Lighthouse ≥ 90)
-          <ProductCard key={item.variantCode} item={item} priority={index < 4} />
-        ))}
-      </ul>
-      <Pagination
-        page={listing.page}
-        totalPages={listing.totalPages}
-        hrefFor={(page) => pageHref(category.path, { ...filters, page })}
-      />
-    </>
-  );
-}
-
-function EmptyState({ message, children }: { message: string; children: ReactNode }) {
-  return (
-    <div className="rounded-md border border-dashed border-neutral-300 px-4 py-12 text-center">
-      <p className="mb-3">{message}</p>
-      {children}
-    </div>
   );
 }
 
@@ -218,7 +165,7 @@ function Breadcrumb({ category }: { category: CategoryFound }) {
 
 /** URL trang danh mục với bộ lọc, theo thứ tự tham số cố định của `toPageQuery`. */
 function pageHref(categoryPath: string, filters: ListingFilters): string {
-  const query = toPageQuery(filters);
+  const query = toPageQuery(filters, { kind: "category", path: categoryPath });
   return query === "" ? categoryHref(categoryPath) : `${categoryHref(categoryPath)}?${query}`;
 }
 

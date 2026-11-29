@@ -19,13 +19,25 @@ export async function fetchListings(
   filters: ListingFilters,
 ): Promise<ListingPage | null> {
   try {
-    return await apiGet<ListingPage>(`/api/v1/listings?${toApiQuery(categoryPath, filters, PER_PAGE)}`, {
-      next: { revalidate: 60, tags: [`category:${categoryId}`, "listing"] },
-    });
+    return await apiGet<ListingPage>(
+      `/api/v1/listings?${toApiQuery({ kind: "category", path: categoryPath }, filters, PER_PAGE)}`,
+      { next: { revalidate: 60, tags: [`category:${categoryId}`, "listing"] } },
+    );
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) {
       return null;
     }
     throw error;
   }
+}
+
+/**
+ * Kết quả tìm kiếm (SRS-CAT-12). Không cache (10-frontend bảng route): từ khoá do khách gõ nên gần như mỗi URL một
+ * khác, cache chỉ tốn bộ nhớ mà ít khi trúng. `q` đã qua `parseSearchQuery` nên API không trả 400; lỗi nào cũng ném
+ * cho `error.tsx`.
+ */
+export async function searchListings(q: string, filters: ListingFilters): Promise<ListingPage> {
+  return apiGet<ListingPage>(`/api/v1/listings?${toApiQuery({ kind: "search", q }, filters, PER_PAGE)}`, {
+    cache: "no-store",
+  });
 }
