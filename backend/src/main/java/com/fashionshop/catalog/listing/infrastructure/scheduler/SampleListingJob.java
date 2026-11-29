@@ -15,8 +15,8 @@ import org.springframework.stereotype.Component;
  * Dựng lại bảng đọc mỗi lần khởi động ở profile {@code dev} (FS-14), thay lệnh quản trị cho tới FS-40.
  *
  * <p>Chạy <b>mọi lần</b>, không chỉ khi vừa nạp sản phẩm mẫu: DB dev đã có sản phẩm từ trước FS-14 thì
- * {@code SampleProductJob} bỏ qua, nếu gắn vào đó thì bảng đọc không bao giờ được dựng. Dựng lại giữ nguyên
- * {@code in_stock_sizes} nên chạy lặp không mất gì.
+ * {@code SampleProductJob} bỏ qua, nếu gắn vào đó thì bảng đọc không bao giờ được dựng. Dựng lại tính
+ * {@code in_stock_sizes} từ {@code sku_stock_state} nên chạy lặp không mất gì.
  *
  * <p>{@code @Order} lớn hơn {@code SampleProductJob} để chạy sau khi sản phẩm mẫu đã nạp. Không gọi từ
  * {@code SampleProductJob}: product gọi listing sẽ thành vòng phụ thuộc với chiều {@code listing → product} (ARCH-20).

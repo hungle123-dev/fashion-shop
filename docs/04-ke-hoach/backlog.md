@@ -81,7 +81,7 @@ Task của FS-2: `docker compose config --quiet`; build image backend; kiểm he
 | FS-14 | Story | Bảng đọc `listing_variant`, dựng lại toàn bộ (SRS-CAT-10) | SRS-CAT-09, 10 | Must | 3 | FS-13 | **Done** (`feat/catalog-listing-variant`) |
 | FS-15 | Story | Danh sách theo danh mục: lọc, sắp xếp, chia trang | US-01, US-02, US-03, US-05; SRS-CAT-11; SRS-FE-06 | Must | 5 | FS-11, FS-14 | **Done** (`feat/catalog-listings`) |
 | FS-16 | Story | Tìm kiếm | US-04; SRS-CAT-12 | Must | 2 | FS-15 | **Done** (`feat/catalog-search`) |
-| FS-17 | Story | `inventory.stock`: bảng tồn kho, tạo dòng khi có SKU mới (nghe `SkuCreated`), tình trạng còn hàng `GET` công khai | SRS-INV-02 – 06; US-08 | Must | 3 | FS-13, FS-3 | To Do |
+| FS-17 | Story | `inventory.stock`: bảng tồn kho, tạo dòng khi có SKU mới (nghe `SkuCreated`), tình trạng còn hàng `GET` công khai | SRS-INV-02 – 06; US-08 | Must | 3 | FS-13, FS-3 | **Done** (`feat/inventory-stock`) |
 | FS-18 | Story | Trang chi tiết sản phẩm: chi tiết biến thể, chuyển màu, chọn size và tình trạng | US-06, US-07, US-08; SRS-CAT-06, 13; SRS-INV-05 | Must | 3 | FS-14, FS-17 | To Do |
 | FS-19 | Story | Bảng size trên trang sản phẩm | US-09; SRS-CAT-18 | Should | 1 | FS-18 | To Do |
 | FS-20 | Story | `location`: nạp đơn vị hành chính từ `infra/seed/locations`, API chọn tỉnh/xã | 02-catalog mục 9, SRS-LOC-01 | Must | 1 | FS-1 | To Do |
@@ -102,6 +102,12 @@ Task của FS-16 (`feat/catalog-search`):
 
 - **16a**: `GET /api/v1/listings` nhận `q`, `category_path` thành tuỳ chọn (cần ít nhất một). Domain `SearchTerms` (cắt 100 ký tự, bỏ dấu, tối đa 8 từ, bỏ trùng); từ khoá nằm trong **phạm vi** (WHERE của CTE facet), không phải một nhóm lọc. `ILIKE` thoát `\ % _`. Cách sắp `RELEVANCE` (`common.similarity`), chỉ hợp lệ khi có `q`, mặc định khi có `q`. Không có danh mục thì facet `subcategory` rỗng. Bỏ API `categories/featured` (trùng gốc của `categories/tree`).
 - **16b**: trang `/tim-kiem` (không cache, `noindex`), ô tìm kiếm dạng form thuần ở header và trang 404, gợi ý danh mục cấp 1 khi không có kết quả. Thanh lọc, ngăn kéo, lưới dùng chung với trang danh mục qua `ListingScope` (`category` hoặc `search`).
+
+Task của FS-17, làm cùng FS-3 (`feat/inventory-stock`):
+
+- **17a**: FS-3. ShedLock (`common.shedlock`, `common.scheduling`), `EventRepublishJob` (JOB-04: gửi lại sự kiện lỗi quá `min-age`, báo một lần sự kiện bị bỏ), `EventArchiveCleanupJob` (JOB-08: xoá archive quá 7 ngày).
+- **17b**: module `inventory` (`allowedDependencies` common, catalog, settings). Bảng `stock_item`, `stock_movement`; `CatalogEventListener` nghe `SkuCreated` tạo dòng tồn 0; `AdjustStockUseCase` (SRS-INV-07: cập nhật có điều kiện, `FOR UPDATE` lấy tồn trước, lịch sử, phát `StockStatusChanged` khi qua mốc 0); `GET /api/v1/stock?sku_id=` (không cache). Product: `SkuQueryUseCase.skus`, `allSkuIds`. Dev: `SampleStockJob` nhập tồn mẫu (có SKU hết hàng, sắp hết, còn nhiều). Màn quản trị điều chỉnh tồn để lại FS-40 trở đi.
+- **17c**: `catalog.sku_stock_state`, `ApplySkuStockStatusUseCase` (bỏ sự kiện cũ theo `stock_version`, tính lại `in_stock_sizes`, phát `ListingStockChanged`); `StockEventListener` của inventory chuyển tiếp (SRS-DEC-11); dựng lại bảng đọc tính `in_stock_sizes` từ `sku_stock_state`. Kết quả: trang danh mục lọc size có kết quả.
 
 **Mốc M2 xong khi:** từ menu vào danh mục, lọc, tìm, mở trang sản phẩm, chọn màu/size thấy tình trạng còn hàng; Lighthouse ≥ 90 trên trang danh mục (S7).
 

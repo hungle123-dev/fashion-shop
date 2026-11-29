@@ -1,8 +1,10 @@
 package com.fashionshop.catalog.listing.infrastructure.scheduler;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
 import com.fashionshop.TestcontainersConfiguration;
+import java.time.Duration;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -37,10 +39,6 @@ class SampleListingJobIT {
     @Test
     void khoi_dong_dev_dung_bang_doc_moi_mau_mot_dong() {
         assertThat(count()).isEqualTo(VARIANTS);
-        assertThat(jdbc.sql("SELECT count(*) FROM catalog.listing_variant WHERE cardinality(in_stock_sizes) > 0")
-                        .query(Long.class)
-                        .single())
-                .isZero();
     }
 
     @Test
@@ -60,24 +58,34 @@ class SampleListingJobIT {
                           AND lv.category_ids @> ARRAY[(SELECT id FROM catalog.category WHERE path = 'nam')]""").query(Long.class).single()).isEqualTo(3);
     }
 
+    /**
+     * {@code SampleStockJob} nhập tồn mẫu, sự kiện {@code StockStatusChanged} đi qua inventory sang listing sau commit
+     * (bất đồng bộ), nên chờ tới khi khớp. Dựng lại sau đó tính từ {@code sku_stock_state}, vẫn khớp (SRS-CAT-10).
+     */
     @Test
-    void chay_lai_giu_nguyen_size_con_hang() throws Exception {
-        jdbc.sql("UPDATE catalog.listing_variant SET in_stock_sizes = ARRAY['M'] WHERE " + AO_THUN_DEN)
-                .update();
+    void SRS_CAT_10_size_con_hang_khop_ton_kho_ke_ca_sau_khi_dung_lai() throws Exception {
+        await().atMost(Duration.ofSeconds(30))
+                .untilAsserted(() -> assertThat(mismatches()).isZero());
+        assertThat(jdbc.sql("SELECT count(*) FROM catalog.listing_variant WHERE cardinality(in_stock_sizes) > 0")
+                        .query(Long.class)
+                        .single())
+                .isPositive();
 
-        try {
-            job.run(null);
+        job.run(null);
 
-            assertThat(count()).isEqualTo(VARIANTS);
-            assertThat(jdbc.sql("SELECT array_to_string(in_stock_sizes, ',') FROM catalog.listing_variant WHERE "
-                                    + AO_THUN_DEN)
-                            .query(String.class)
-                            .single())
-                    .isEqualTo("M");
-        } finally {
-            // Context dùng chung với test khác (không rollback): trả bảng về như lúc khởi động
-            jdbc.sql("UPDATE catalog.listing_variant SET in_stock_sizes = '{}'").update();
-        }
+        assertThat(count()).isEqualTo(VARIANTS);
+        assertThat(mismatches()).isZero();
+    }
+
+    /** Số dòng bảng đọc có {@code in_stock_sizes} khác size còn hàng thật trong {@code inventory.stock_item}. */
+    private long mismatches() {
+        return jdbc.sql("""
+                        SELECT count(*) FROM catalog.listing_variant lv
+                        WHERE lv.in_stock_sizes IS DISTINCT FROM ARRAY(
+                            SELECT s.size_label FROM catalog.sku s
+                            JOIN inventory.stock_item si ON si.sku_id = s.id
+                            WHERE s.variant_id = lv.variant_id AND si.on_hand - si.reserved > 0
+                            ORDER BY array_position(lv.sizes, s.size_label))::text[]""").query(Long.class).single();
     }
 
     private long count() {
