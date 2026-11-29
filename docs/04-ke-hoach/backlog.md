@@ -64,7 +64,7 @@ Thứ tự mốc theo phụ thuộc: phải có sản phẩm (M2) mới có gi�
 |---|---|---|---|---|:-:|---|---|
 | FS-1 | Story | Walking skeleton backend: `common`, migration `common`, ARCH-01..23, `GET /api/v1/status` | SRS 12 mục 2.4, 2.5, 13 | Nền | 3 | — | **Done** (`05b9ea0`) |
 | FS-2 | Story | Chạy toàn hệ thống bằng một lệnh: compose up, Nginx → storefront/admin → backend, trang status hiển thị qua `https://shop.localhost` | SAD, ADR-013 | Nền | 2 | FS-1 | **Done** (`feat/infra-compose`) |
-| FS-3 | Story | Hạ tầng sự kiện: ShedLock (bảng `common.shedlock`), JOB-04 gửi lại sự kiện lỗi, JOB-08 dọn archive. Làm cùng lát đầu tiên có `@ApplicationModuleListener` (FS-17) | SRS-GEN-16 – 19, JOB-04, JOB-08 | Nền | 2 | FS-1 | To Do |
+| FS-3 | Story | Hạ tầng sự kiện: ShedLock (bảng `common.shedlock`), JOB-04 gửi lại sự kiện lỗi, JOB-08 dọn archive. Làm cùng lát đầu tiên có `@ApplicationModuleListener` (FS-17) | SRS-GEN-16 – 19, JOB-04, JOB-08 | Nền | 2 | FS-1 | **Done** (`feat/inventory-stock`) |
 
 Task của FS-2: `docker compose config --quiet`; build image backend; kiểm healthcheck `/actuator/health/readiness`; CI (`ci.yml`) chạy `mvnw verify` và `pnpm build` xanh. Cách kiểm lại bằng tay: [infra/README.md](../../infra/README.md) mục "Kiểm tra sau khi chạy".
 

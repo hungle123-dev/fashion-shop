@@ -80,3 +80,18 @@ management:
     health:
       probes:
         enabled: true
+
+# Lịch tác vụ hẹn giờ (SRS-CODE-22: không ghi cứng trong code). Giờ trong cron theo giờ Việt Nam
+shop:
+  scheduling:
+    zone: Asia/Ho_Chi_Minh
+  messaging:
+    jobs:
+      # JOB-04 (SRS-GEN-18): gửi lại sự kiện đã thất bại
+      republish:
+        delay: 1m
+        min-age: 2m
+      # JOB-08: xoá sự kiện đã lưu trữ quá hạn giữ
+      archive-cleanup:
+        cron: "0 30 4 * * *"
+        retention: 7d

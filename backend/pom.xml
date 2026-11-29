@@ -23,6 +23,8 @@
         <spring-modulith.version>2.2.0</spring-modulith.version>
         <archunit.version>1.5.1</archunit.version>
         <spotless.version>3.12.0</spotless.version>
+        <!-- ShedLock 7.x dựng trên Spring Framework 7 (SRS-GEN-19) -->
+        <shedlock.version>7.12.0</shedlock.version>
         <argLine>-Duser.timezone=UTC -Xmx512m -XX:+UseSerialGC</argLine>
         <palantir-java-format.version>2.103.0</palantir-java-format.version>
     </properties>
@@ -100,6 +102,17 @@
         <dependency>
             <groupId>org.springframework.modulith</groupId>
             <artifactId>spring-modulith-starter-jdbc</artifactId>
+        </dependency>
+        <!-- Khoá tác vụ hẹn giờ khi chạy nhiều bản backend (SRS-GEN-19), bảng common.shedlock -->
+        <dependency>
+            <groupId>net.javacrumbs.shedlock</groupId>
+            <artifactId>shedlock-spring</artifactId>
+            <version>${shedlock.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>net.javacrumbs.shedlock</groupId>
+            <artifactId>shedlock-provider-jdbc-template</artifactId>
+            <version>${shedlock.version}</version>
         </dependency>
 
         <!-- Test (SRS-CODE-33) -->
