@@ -49,6 +49,15 @@ describe("activeChips", () => {
     expect(chip?.next).toEqual(NONE);
   });
 
+  it("thẻ size theo thứ tự facet (S, M, L, XL), không theo thứ tự trên URL", () => {
+    const facets: ListingFacets = {
+      ...FACETS,
+      size: ["S", "M", "L", "XL"].map((value) => ({ value, count: 1 })),
+    };
+    const chips = activeChips({ ...NONE, sizes: ["L", "M", "XL", "XXS"] }, facets);
+    expect(chips.map((chip) => chip.label)).toEqual(["Size M", "Size L", "Size XL", "Size XXS"]);
+  });
+
   it("giá trị không còn trong facet (danh mục con vừa ẩn) vẫn có thẻ để bỏ, nhãn là chính giá trị", () => {
     expect(activeChips({ ...NONE, subcategories: ["da-an"] }, FACETS)[0]?.label).toBe("da-an");
   });

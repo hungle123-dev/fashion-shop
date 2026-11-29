@@ -12,8 +12,10 @@ export type FilterChip = { key: string; label: string; next: ListingFilters };
  */
 export function activeChips(filters: ListingFilters, facets: ListingFacets): FilterChip[] {
   const chips: FilterChip[] = [
-    ...valueChips(filters, "subcategories", filters.subcategories, (value) => labelOf(facets.subcategory, value)),
-    ...valueChips(filters, "sizes", filters.sizes, (value) => `Size ${value}`),
+    ...valueChips(filters, "subcategories", byFacetOrder(filters.subcategories, facets.subcategory), (value) =>
+      labelOf(facets.subcategory, value),
+    ),
+    ...valueChips(filters, "sizes", byFacetOrder(filters.sizes, facets.size), (value) => `Size ${value}`),
     ...valueChips(filters, "colors", filters.colors, (value) => labelOf(facets.color, value)),
     ...valueChips(filters, "genders", filters.genders, (value) => GENDER_LABELS[value as keyof typeof GENDER_LABELS]),
   ];
@@ -46,6 +48,18 @@ function valueChips(
     label: label(value),
     next: toggleValue(filters, group, value),
   }));
+}
+
+/**
+ * Sắp theo thứ tự trong facet (size S, M, L, XL do backend sắp; danh mục con theo thứ tự admin đặt), vì URL chỉ ghi
+ * theo mã ký tự. Giá trị không còn trong facet xếp cuối, giữ nguyên thứ tự.
+ */
+function byFacetOrder(values: readonly string[], facet: FacetValue[]): string[] {
+  const position = (value: string) => {
+    const index = facet.findIndex((item) => item.value === value);
+    return index === -1 ? facet.length : index;
+  };
+  return [...values].sort((a, b) => position(a) - position(b));
 }
 
 /** Nhãn từ facet; giá trị không còn trong facet thì dùng chính giá trị, để khách vẫn bỏ được thẻ. */

@@ -99,6 +99,13 @@ describe("toPageQuery", () => {
     expect(toPageQuery(filters)).toBe("mau=den&mau=xanh-navy&gia=-900000&doi-tuong=nam&doi-tuong=tre-em&sap-xep=gia-giam&trang=2");
   });
 
+  it("size, danh mục con chọn theo thứ tự nào cũng ra cùng một URL", () => {
+    const first: ListingFilters = { ...NONE, sizes: ["M", "L"], subcategories: ["chay-bo", "bong-da"] };
+    const second: ListingFilters = { ...NONE, sizes: ["L", "M"], subcategories: ["bong-da", "chay-bo"] };
+    expect(toPageQuery(first)).toBe(toPageQuery(second));
+    expect(toPageQuery(first)).toBe("size=L&size=M&loai=bong-da&loai=chay-bo");
+  });
+
   it("đọc lại URL vừa ghi ra đúng bộ lọc ban đầu", () => {
     const filters: ListingFilters = {
       sizes: ["M"],
