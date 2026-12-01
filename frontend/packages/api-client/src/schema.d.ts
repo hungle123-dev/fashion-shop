@@ -101,7 +101,7 @@ export interface paths {
          * @description Trang mở được khi sản phẩm ACTIVE hoặc DISCONTINUED và biến thể có ảnh (SRS-CAT-02); nháp, chưa có ảnh, mã sai
          *     định dạng hay không có → 404. Không có tình trạng còn hàng từng size: trang gọi GET /api/v1/stock trên trình
          *     duyệt (SRS-INV-05). Storefront so canonicalPath với URL đang mở, khác thì chuyển hướng 308 (SRS-CAT-06).
-         *     Chưa có sizeChart (FS-19); không có bảng size thì trường này vắng mặt.
+         *     Sản phẩm chưa gắn bảng size thì không có trường sizeChart (US-09 #2).
          */
         get: operations["getVariantDetail"];
         put?: never;
@@ -230,6 +230,36 @@ export interface components {
                 /** @example M */
                 size: string;
             }[];
+            /** @description Bảng size đang gắn (US-09); vắng mặt khi sản phẩm chưa gắn */
+            sizeChart?: {
+                /** @example Áo nam */
+                name: string;
+                /**
+                 * @description Tiêu đề cột, cột đầu là size
+                 * @example [
+                 *       "Size",
+                 *       "Ngực (cm)",
+                 *       "Dài áo (cm)"
+                 *     ]
+                 */
+                columns: string[];
+                /**
+                 * @description Mỗi dòng một size, cùng số ô với columns
+                 * @example [
+                 *       [
+                 *         "S",
+                 *         "86 - 91",
+                 *         "68"
+                 *       ],
+                 *       [
+                 *         "M",
+                 *         "91 - 96",
+                 *         "70"
+                 *       ]
+                 *     ]
+                 */
+                rows: string[][];
+            };
             /** @description Danh mục chính và tổ tiên từ gốc xuống; rỗng khi danh mục chính đang ẩn */
             breadcrumb: {
                 /** @example Nam */

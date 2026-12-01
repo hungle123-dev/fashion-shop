@@ -5,6 +5,7 @@ import com.fashionshop.common.domain.model.ValueObject;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Sản phẩm theo cách trang chi tiết biến thể cần (SRS-CAT-13), chép từ context product qua adapter. Khác
@@ -12,6 +13,7 @@ import java.util.Optional;
  *
  * @param description HTML đã lọc lúc ghi (SRS-GEN-26)
  * @param gender {@code MEN}, {@code WOMEN}, {@code KIDS}, {@code UNISEX}
+ * @param sizeChart bảng size đang gắn, {@code null} khi chưa gắn (US-09 #2)
  * @param variants theo thứ tự hiển thị
  */
 public record ProductDetailSnapshot(
@@ -23,6 +25,7 @@ public record ProductDetailSnapshot(
         String care,
         String gender,
         CategoryId primaryCategoryId,
+        @Nullable SizeChart sizeChart,
         List<VariantDetailSnapshot> variants)
         implements ValueObject {
 
@@ -50,5 +53,20 @@ public record ProductDetailSnapshot(
         return variants.stream()
                 .filter(variant -> variant.code().equals(code.value()) && variant.hasImage())
                 .findFirst();
+    }
+
+    /**
+     * Bảng size chỉ để hiển thị, listing không áp luật gì lên nó (luật lúc ghi ở product, SRS-CAT-18).
+     *
+     * @param columns tiêu đề cột, cột đầu là size
+     * @param rows mỗi dòng một size
+     */
+    public record SizeChart(String name, List<String> columns, List<List<String>> rows) implements ValueObject {
+
+        public SizeChart {
+            Objects.requireNonNull(name, "name");
+            columns = List.copyOf(columns);
+            rows = rows.stream().<List<String>>map(List::copyOf).toList();
+        }
     }
 }

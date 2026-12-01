@@ -9,8 +9,10 @@ import com.fashionshop.catalog.listing.domain.valueobject.VariantCode;
 import com.fashionshop.catalog.listing.domain.valueobject.VariantDetailSnapshot;
 import com.fashionshop.catalog.listing.domain.valueobject.VariantId;
 import com.fashionshop.catalog.product.application.dto.ProductDetailView;
+import com.fashionshop.catalog.product.application.dto.SizeChartView;
 import com.fashionshop.catalog.product.application.port.driving.ProductQueryUseCase;
 import java.util.Optional;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
 /** Gọi use case của context product rồi đổi dto của nó sang kiểu của listing (SRS-CODE-37). */
@@ -41,9 +43,14 @@ class ProductDetailAdapter implements ProductDetailPort {
                 product.care(),
                 product.gender(),
                 new CategoryId(product.primaryCategoryId()),
+                toSnapshot(product.sizeChart()),
                 product.variants().stream()
                         .map(ProductDetailAdapter::toSnapshot)
                         .toList());
+    }
+
+    private static ProductDetailSnapshot.@Nullable SizeChart toSnapshot(@Nullable SizeChartView chart) {
+        return chart == null ? null : new ProductDetailSnapshot.SizeChart(chart.name(), chart.columns(), chart.rows());
     }
 
     private static VariantDetailSnapshot toSnapshot(ProductDetailView.VariantDetail variant) {

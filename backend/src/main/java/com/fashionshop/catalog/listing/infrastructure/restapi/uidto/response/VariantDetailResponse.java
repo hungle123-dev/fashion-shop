@@ -6,8 +6,8 @@ import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Schema {@code VariantDetail} của {@code api/openapi.yaml} (SRS-CAT-13). {@code compareAtPrice} null bị bỏ khỏi body
- * ({@code non_null}, SRS-CODE-19).
+ * Schema {@code VariantDetail} của {@code api/openapi.yaml} (SRS-CAT-13). {@code compareAtPrice}, {@code sizeChart} null bị
+ * bỏ khỏi body ({@code non_null}, SRS-CODE-19).
  */
 public record VariantDetailResponse(
         String variantCode,
@@ -23,6 +23,7 @@ public record VariantDetailResponse(
         List<ImageResponse> images,
         List<ColorResponse> colors,
         List<SkuResponse> skus,
+        @Nullable SizeChartResponse sizeChart,
         List<BreadcrumbResponse> breadcrumb,
         boolean anySizeInStock) {
 
@@ -57,6 +58,7 @@ public record VariantDetailResponse(
                 view.skus().stream()
                         .map(sku -> new SkuResponse(sku.skuId(), sku.size()))
                         .toList(),
+                SizeChartResponse.from(view.sizeChart()),
                 view.breadcrumb().stream()
                         .map(category -> new BreadcrumbResponse(category.name(), category.path()))
                         .toList(),
@@ -80,6 +82,13 @@ public record VariantDetailResponse(
     public record ColorResponse(String variantCode, String colorName, String colorHex, String path, boolean current) {}
 
     public record SkuResponse(UUID skuId, String size) {}
+
+    public record SizeChartResponse(String name, List<String> columns, List<List<String>> rows) {
+
+        static @Nullable SizeChartResponse from(VariantDetailView.@Nullable SizeChartView chart) {
+            return chart == null ? null : new SizeChartResponse(chart.name(), chart.columns(), chart.rows());
+        }
+    }
 
     public record BreadcrumbResponse(String name, String path) {}
 }

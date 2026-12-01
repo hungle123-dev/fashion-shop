@@ -11,6 +11,7 @@ import org.jspecify.annotations.Nullable;
  * @param status {@code DRAFT}, {@code ACTIVE}, {@code DISCONTINUED}
  * @param description HTML đã lọc lúc ghi (SRS-GEN-26)
  * @param gender {@code MEN}, {@code WOMEN}, {@code KIDS}, {@code UNISEX}
+ * @param sizeChart bảng size đang gắn, {@code null} khi chưa gắn (US-09 #2)
  * @param variants theo thứ tự hiển thị
  */
 public record ProductDetailView(
@@ -22,6 +23,7 @@ public record ProductDetailView(
         String care,
         String gender,
         UUID primaryCategoryId,
+        @Nullable SizeChartView sizeChart,
         List<VariantDetail> variants) {
 
     public ProductDetailView {

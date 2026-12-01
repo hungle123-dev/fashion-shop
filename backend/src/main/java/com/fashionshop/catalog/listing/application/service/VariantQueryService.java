@@ -5,6 +5,7 @@ import com.fashionshop.catalog.listing.application.dto.VariantDetailView.Breadcr
 import com.fashionshop.catalog.listing.application.dto.VariantDetailView.ColorView;
 import com.fashionshop.catalog.listing.application.dto.VariantDetailView.ImageView;
 import com.fashionshop.catalog.listing.application.dto.VariantDetailView.ProductView;
+import com.fashionshop.catalog.listing.application.dto.VariantDetailView.SizeChartView;
 import com.fashionshop.catalog.listing.application.dto.VariantDetailView.SkuView;
 import com.fashionshop.catalog.listing.application.port.driven.CategorySnapshotPort;
 import com.fashionshop.catalog.listing.application.port.driven.ListingReadPort;
@@ -17,6 +18,7 @@ import com.fashionshop.catalog.listing.domain.valueobject.VariantCode;
 import com.fashionshop.catalog.listing.domain.valueobject.VariantDetailSnapshot;
 import com.fashionshop.catalog.listing.domain.valueobject.VariantPage;
 import com.fashionshop.catalog.listing.domain.valueobject.VisibleCategories;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -83,9 +85,14 @@ class VariantQueryService implements VariantQueryUseCase {
                 current.skus().stream()
                         .map(sku -> new SkuView(sku.id(), sku.size()))
                         .toList(),
+                sizeChart(product.sizeChart()),
                 page.breadcrumb().stream()
                         .map(category -> new BreadcrumbView(category.name(), category.path()))
                         .toList(),
                 page.purchasable() && listing.hasInStockSize(current.id()));
+    }
+
+    private static @Nullable SizeChartView sizeChart(ProductDetailSnapshot.@Nullable SizeChart chart) {
+        return chart == null ? null : new SizeChartView(chart.name(), chart.columns(), chart.rows());
     }
 }
