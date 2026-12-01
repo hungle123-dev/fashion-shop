@@ -17,6 +17,7 @@ import {
   type SearchParams,
   toPageQuery,
 } from "@/lib/listing-params";
+import { toQueryString } from "@/lib/query-string";
 import { categoryHref, SHOP_NAME } from "@/lib/site";
 
 type Props = {
@@ -172,16 +173,4 @@ function pageHref(categoryPath: string, filters: ListingFilters): string {
 /** Giữ mỗi số trang, bỏ mọi thứ khác: canonical của trang ≥ 2 chưa lọc. */
 function onlyPage(filters: ListingFilters): ListingFilters {
   return { ...clearFilters(filters), sort: "NEWEST", page: filters.page };
-}
-
-function toQueryString(searchParams: SearchParams): string {
-  const query = new URLSearchParams();
-  for (const [name, value] of Object.entries(searchParams)) {
-    // Tham số lặp (?size=M&size=L, SRS-FE-06) đến dưới dạng mảng: giữ đủ từng giá trị
-    for (const item of Array.isArray(value) ? value : value === undefined ? [] : [value]) {
-      query.append(name, item);
-    }
-  }
-  const text = query.toString();
-  return text === "" ? "" : `?${text}`;
 }

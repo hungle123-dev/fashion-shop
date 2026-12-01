@@ -201,4 +201,4 @@ Ghi lại để không quên; sẽ chia story khi bắt đầu chặng, sau khi 
 |---|---|---|
 | FS-90 | ~~Quyết định có tạo lại `LESSON.md`~~ **Done** | Tạo lại ở local (gitignored), giữ CLAUDE.md mục 8 |
 | FS-91 | Log console chưa in `requestId` | Làm trong EP14 hoặc sớm hơn nếu cần gỡ lỗi |
-| FS-92 | Test E2E mã HTTP trang danh mục (SRS-FE-24: không có → 404, path cũ → 308) | Chưa có công cụ E2E; hiện kiểm bằng curl ở [infra/README.md](../../infra/README.md). Làm cùng FS-33 |
+| FS-92 | Test E2E mã HTTP trang danh mục và trang sản phẩm (SRS-FE-24: không có → 404, path cũ hay URL sản phẩm sai phần chữ → 308) | Chưa có công cụ E2E; hiện kiểm bằng curl ở [infra/README.md](../../infra/README.md). Làm cùng FS-33 |

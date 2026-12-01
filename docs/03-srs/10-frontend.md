@@ -33,7 +33,7 @@ User story: phần giao diện của US-01 – US-49 · NFR: PERF-03, A11Y-01, U
 |---|---|---|---|---|
 | `/` | Máy chủ | 60 giây + tag `home` | index | 41 |
 | `/danh-muc/[...path]` | Máy chủ, mỗi request (HTML phụ thuộc tham số lọc) | Kết quả gọi API cache 60 giây + tag `category:<id>`, `listing` (cache dữ liệu `fetch` của Next.js, theo từng URL API) | Xem SRS-FE-07 | 01 – 03, 05 |
-| `/san-pham/[slugCode]` | Máy chủ | Theo tag `variant:<code>`, `product:<id>`, `category-tree` (breadcrumb và việc hiển thị biến thể phụ thuộc danh mục) | index | 06 – 09 |
+| `/san-pham/[slugCode]` | Máy chủ | Kết quả gọi API cache 60 giây + tag `variant:<code>`, `category-tree` (breadcrumb và việc hiển thị biến thể phụ thuộc danh mục). Không có tag `product:<id>`: tag gắn lúc gọi `fetch`, khi đó mới biết mã trong URL, chưa biết id sản phẩm; sự kiện đổi sản phẩm phát tag `variant:<code>` của từng màu thay thế | index | 06 – 09 |
 | `/tim-kiem` | Máy chủ, không cache | | `noindex` | 04 |
 | `/trang/[slug]` | Máy chủ | Theo tag `page:<id>` (gắn bằng `cacheTag` sau khi đọc được trang, để đổi slug không bỏ sót) | index | 42 |
 | `/gio-hang` | Trình duyệt | | `noindex` | 10 – 12 |

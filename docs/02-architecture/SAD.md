@@ -479,7 +479,7 @@ sequenceDiagram
 
     AD->>API: Sửa giá sản phẩm
     API->>API: Commit, phát ProductChanged (implements CacheTagsChanged)
-    API->>SF: POST /internal/revalidate qua mạng nội bộ (bí mật chung)<br/>tag: product:<id>, variant:<code>, listing, sitemap
+    API->>SF: POST /internal/revalidate qua mạng nội bộ (bí mật chung)<br/>tag: variant:<code>, listing, sitemap
     SF->>SF: Đánh dấu cache của trang đó là cũ
 ```
 

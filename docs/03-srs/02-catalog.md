@@ -426,13 +426,13 @@ Lần đầu `ACTIVE`: đặt `launched_at = now()`, `ever_published = true`.
 | `ListingRebuilt` (`catalog.listing`) | audit (implements `AuditableEvent`); `common` làm mới cache (implements `CacheTagsChanged`) |
 | `ListingStockChanged(tags)` (`catalog.listing`) | `common` làm mới cache Storefront (implements `CacheTagsChanged`), tag `variant:<code>` |
 
-Làm mới cache không có sự kiện riêng của catalog: sự kiện nào làm trang Storefront cũ thì `implements common.domain.event.CacheTagsChanged` và tự trả tag, khớp tag ở 10-frontend mục 2. Tag theo **id**, không theo path (đổi slug thì path cũ không còn ai làm mới):
+Làm mới cache không có sự kiện riêng của catalog: sự kiện nào làm trang Storefront cũ thì `implements common.domain.event.CacheTagsChanged` và tự trả tag, khớp tag ở 10-frontend mục 2. Tag theo **id** hoặc **mã biến thể** (không đổi khi đổi tên), không theo path (đổi slug thì path cũ không còn ai làm mới):
 
 | Sự kiện | Tag |
 |---|---|
 | `CategoryChanged` | `category-tree`, `category:<id>`, `listing`, `sitemap` |
-| `ProductChanged` | `product:<id>`, `variant:<code>` của mọi biến thể, `listing`, `sitemap` |
-| `SizeChartChanged` | `product:<id>` của mọi sản phẩm đang gắn bảng size đó |
+| `ProductChanged` | `variant:<code>` của mọi biến thể, `listing`, `sitemap` |
+| `SizeChartChanged` | `variant:<code>` của mọi biến thể thuộc các sản phẩm đang gắn bảng size đó |
 | `ListingStockChanged` | `variant:<code>`. Không phát `listing`: trang danh sách tự hết hạn sau 60 giây, tránh làm mới hàng loạt mỗi lần tồn kho đổi |
 | `ListingRebuilt` | `listing`, `sitemap` |
 
