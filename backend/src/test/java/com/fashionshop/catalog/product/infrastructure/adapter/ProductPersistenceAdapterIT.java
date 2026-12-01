@@ -152,6 +152,17 @@ class ProductPersistenceAdapterIT {
     }
 
     @Test
+    void tim_san_pham_theo_ma_bien_the() {
+        Product product = aDraftProduct(ids);
+        adapter.add(product);
+
+        assertThat(adapter.findByVariantCode(new VariantCode("x7km2p")))
+                .map(Product::id)
+                .contains(product.id());
+        assertThat(adapter.findByVariantCode(new VariantCode("aaaaaa"))).isEmpty();
+    }
+
+    @Test
     void khong_co_san_pham_thi_tra_rong() {
         assertThat(adapter.findById(new ProductId(uuid(777)))).isEmpty();
     }

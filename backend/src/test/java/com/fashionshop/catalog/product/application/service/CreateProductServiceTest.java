@@ -142,6 +142,11 @@ class CreateProductServiceTest {
         }
 
         @Override
+        public Optional<Product> findByVariantCode(VariantCode code) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
         public boolean existsAny() {
             return !added.isEmpty();
         }

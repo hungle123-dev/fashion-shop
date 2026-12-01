@@ -89,6 +89,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/variants/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Chi tiết một biến thể cho trang sản phẩm (SRS-CAT-13)
+         * @description Trang mở được khi sản phẩm ACTIVE hoặc DISCONTINUED và biến thể có ảnh (SRS-CAT-02); nháp, chưa có ảnh, mã sai
+         *     định dạng hay không có → 404. Không có tình trạng còn hàng từng size: trang gọi GET /api/v1/stock trên trình
+         *     duyệt (SRS-INV-05). Storefront so canonicalPath với URL đang mở, khác thì chuyển hướng 308 (SRS-CAT-06).
+         *     Chưa có sizeChart (FS-19); không có bảng size thì trường này vắng mặt.
+         */
+        get: operations["getVariantDetail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/stock": {
         parameters: {
             query?: never;
@@ -124,6 +147,101 @@ export interface components {
                 skuId: string;
                 status: components["schemas"]["StockStatus"];
             }[];
+        };
+        VariantDetail: {
+            /**
+             * @description Luôn chữ thường
+             * @example x1a2b3
+             */
+            variantCode: string;
+            /**
+             * @description URL trang chuẩn hiện tại
+             * @example /san-pham/ao-thun-chay-bo-den-x1a2b3
+             */
+            canonicalPath: string;
+            /**
+             * @description Trạng thái sản phẩm. DISCONTINUED thì hiện nhãn "Ngừng bán", không có nút thêm vào giỏ (US-06 #3)
+             * @enum {string}
+             */
+            status: "ACTIVE" | "DISCONTINUED";
+            /** @description Biến thể hiển thị được (SRS-CAT-01); false thì không cho thêm vào giỏ */
+            purchasable: boolean;
+            product: {
+                /** Format: uuid */
+                id: string;
+                /** @example Áo thun Chạy bộ */
+                name: string;
+                /** @description HTML đã lọc lúc ghi (SRS-GEN-26); có thể rỗng */
+                description: string;
+                /** @description Có thể rỗng */
+                material: string;
+                /** @description Có thể rỗng */
+                care: string;
+                /** @enum {string} */
+                gender: "MEN" | "WOMEN" | "KIDS" | "UNISEX";
+            };
+            /** @example Đen */
+            colorName: string;
+            /** @example #111111 */
+            colorHex: string;
+            /**
+             * Format: int64
+             * @description Giá bán
+             * @example 750000
+             */
+            price: number;
+            /**
+             * Format: int64
+             * @description Giá gốc; bỏ khỏi body khi không giảm giá
+             * @example 1000000
+             */
+            compareAtPrice?: number;
+            /**
+             * @description 0 khi không giảm giá (SRS-CAT-05)
+             * @example 25
+             */
+            discountPercent: number;
+            /** @description Theo thứ tự hiển thị, có ít nhất một ảnh */
+            images: {
+                /** @example /sample/x1a2b3-1.webp */
+                url: string;
+                alt: string;
+                /** @example 1600 */
+                width: number;
+                /** @example 2000 */
+                height: number;
+            }[];
+            /** @description Màu hiển thị của mẫu cộng màu đang xem, theo thứ tự hiển thị (US-07) */
+            colors: {
+                variantCode: string;
+                colorName: string;
+                colorHex: string;
+                /**
+                 * @description URL trang đầy đủ
+                 * @example /san-pham/ao-thun-chay-bo-trang-x1a2b4
+                 */
+                path: string;
+                current: boolean;
+            }[];
+            /** @description Theo thứ tự size; tình trạng còn hàng lấy ở GET /api/v1/stock */
+            skus: {
+                /** Format: uuid */
+                skuId: string;
+                /** @example M */
+                size: string;
+            }[];
+            /** @description Danh mục chính và tổ tiên từ gốc xuống; rỗng khi danh mục chính đang ẩn */
+            breadcrumb: {
+                /** @example Nam */
+                name: string;
+                /**
+                 * @description Path trần
+                 * @example nam
+                 */
+                path: string;
+            }[];
+            /** @description Có size nào còn hàng, cho dữ liệu có cấu trúc (US-47 #1) */
+            anySizeInStock: boolean;
         };
         /**
          * @description 14 nhóm màu (SRS-CAT-03)
@@ -455,6 +573,38 @@ export interface operations {
                 };
             };
             /** @description Không có danh mục hiển thị ở path này (NOT_FOUND) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getVariantDetail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Mã biến thể 6 ký tự, không phân biệt hoa thường */
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Trang của biến thể */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VariantDetail"];
+                };
+            };
+            /** @description Không có trang mở được với mã này (NOT_FOUND) */
             404: {
                 headers: {
                     [name: string]: unknown;

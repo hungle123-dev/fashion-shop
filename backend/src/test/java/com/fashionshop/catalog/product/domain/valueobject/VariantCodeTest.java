@@ -23,6 +23,14 @@ class VariantCodeTest {
     }
 
     @Test
+    void doc_ma_tu_ben_ngoai_sai_dinh_dang_thi_rong() {
+        assertThat(VariantCode.parse("x7km2p")).contains(new VariantCode("x7km2p"));
+        assertThat(VariantCode.parse("X7KM2P")).isEmpty();
+        assertThat(VariantCode.parse("x7km2")).isEmpty();
+        assertThat(VariantCode.parse("x7km2p'--")).isEmpty();
+    }
+
+    @Test
     void tu_choi_ky_tu_de_nham_va_chu_hoa() {
         assertThatIllegalArgumentException().isThrownBy(() -> new VariantCode("x7km2o"));
         assertThatIllegalArgumentException().isThrownBy(() -> new VariantCode("x7km21"));

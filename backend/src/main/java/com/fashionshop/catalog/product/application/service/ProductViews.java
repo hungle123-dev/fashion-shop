@@ -1,5 +1,6 @@
 package com.fashionshop.catalog.product.application.service;
 
+import com.fashionshop.catalog.product.application.dto.ProductDetailView;
 import com.fashionshop.catalog.product.application.dto.ProductListingView;
 import com.fashionshop.catalog.product.application.dto.ProductView;
 import com.fashionshop.catalog.product.application.dto.SkuView;
@@ -130,5 +131,45 @@ final class ProductViews {
                 price.discountPercent(),
                 cover == null ? null : new VariantListingView.ImageView(cover.storageKey(), cover.alt()),
                 variant.skus().stream().map(sku -> sku.size().value()).toList());
+    }
+
+    /** Đủ dữ liệu cho trang chi tiết biến thể (SRS-CAT-13); ảnh, SKU giữ thứ tự aggregate đã sắp. */
+    static ProductDetailView detail(Product product) {
+        ProductDetails details = product.details();
+        return new ProductDetailView(
+                product.id().value(),
+                details.name(),
+                product.status().name(),
+                details.description(),
+                details.material(),
+                details.care(),
+                details.gender().name(),
+                details.primaryCategoryId().value(),
+                product.variants().stream()
+                        .map(variant -> detail(product, variant))
+                        .toList());
+    }
+
+    private static ProductDetailView.VariantDetail detail(Product product, Variant variant) {
+        VariantPrice price = variant.price();
+        @Nullable Money compareAtPrice = price.compareAtPrice();
+        return new ProductDetailView.VariantDetail(
+                variant.id().value(),
+                variant.code().value(),
+                VariantPath.of(product.slug(), variant.color(), variant.code()).value(),
+                variant.color().name(),
+                variant.color().hex(),
+                variant.status().name(),
+                price.price().amount(),
+                compareAtPrice == null ? null : compareAtPrice.amount(),
+                price.discountPercent(),
+                variant.images().stream()
+                        .map(image -> new ProductDetailView.ImageDetail(
+                                image.storageKey(), image.alt(), image.width(), image.height()))
+                        .toList(),
+                variant.skus().stream()
+                        .map(sku -> new ProductDetailView.SkuDetail(
+                                sku.id().value(), sku.size().value()))
+                        .toList());
     }
 }

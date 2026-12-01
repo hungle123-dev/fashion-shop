@@ -3,6 +3,7 @@ package com.fashionshop.catalog.product.infrastructure.persistence.repository;
 import com.fashionshop.catalog.product.infrastructure.persistence.entity.ProductJdbcEntity;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jdbc.repository.query.Query;
 import org.springframework.data.repository.ListCrudRepository;
@@ -15,6 +16,10 @@ public interface ProductJdbcRepository extends ListCrudRepository<ProductJdbcEnt
             SELECT DISTINCT v.product_id FROM catalog.sku s JOIN catalog.variant v ON v.id = s.variant_id
             WHERE s.id IN (:skuIds)""")
     List<UUID> findProductIdsBySkuIds(Collection<UUID> skuIds);
+
+    /** {@code variant.code} có {@code UNIQUE} nên tối đa một dòng. */
+    @Query("SELECT product_id FROM catalog.variant WHERE code = :code")
+    Optional<UUID> findProductIdByVariantCode(String code);
 
     @Query("SELECT id FROM catalog.sku")
     List<UUID> findAllSkuIds();

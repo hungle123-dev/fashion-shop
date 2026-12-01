@@ -1,6 +1,7 @@
 package com.fashionshop.catalog.product.domain.valueobject;
 
 import com.fashionshop.common.domain.model.ValueObject;
+import java.util.Optional;
 import java.util.random.RandomGenerator;
 import java.util.regex.Pattern;
 
@@ -21,6 +22,11 @@ public record VariantCode(String value) implements ValueObject {
         if (!FORMAT.matcher(value).matches()) {
             throw new IllegalArgumentException("Mã biến thể sai định dạng: " + value);
         }
+    }
+
+    /** Mã từ bên ngoài (URL, module khác): rỗng khi sai định dạng thay vì ném lỗi, nơi gọi tự quyết thành 404. */
+    public static Optional<VariantCode> parse(String raw) {
+        return FORMAT.matcher(raw).matches() ? Optional.of(new VariantCode(raw)) : Optional.empty();
     }
 
     /** Nhận nguồn ngẫu nhiên từ ngoài, để test truyền nguồn có seed cố định và biết trước kết quả. */

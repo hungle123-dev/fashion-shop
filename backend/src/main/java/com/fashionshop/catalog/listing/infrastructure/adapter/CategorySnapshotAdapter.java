@@ -32,7 +32,7 @@ class CategorySnapshotAdapter implements CategorySnapshotPort {
 
     private static void flatten(CategoryNodeView node, @Nullable CategoryId parentId, List<VisibleCategory> into) {
         CategoryId id = new CategoryId(node.id());
-        into.add(new VisibleCategory(id, parentId, node.name()));
+        into.add(new VisibleCategory(id, parentId, node.name(), node.path()));
         node.children().forEach(child -> flatten(child, id, into));
     }
 }

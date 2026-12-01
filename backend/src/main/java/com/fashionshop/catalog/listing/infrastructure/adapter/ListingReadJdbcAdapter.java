@@ -10,6 +10,7 @@ import com.fashionshop.catalog.listing.domain.valueobject.ListingFacetCounts;
 import com.fashionshop.catalog.listing.domain.valueobject.ListingPage;
 import com.fashionshop.catalog.listing.domain.valueobject.PriceRange;
 import com.fashionshop.catalog.listing.domain.valueobject.SearchTerms;
+import com.fashionshop.catalog.listing.domain.valueobject.VariantId;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -104,6 +105,13 @@ class ListingReadJdbcAdapter implements ListingReadPort {
             case PRICE_ASC -> "price, launched_at DESC, variant_id";
             case PRICE_DESC -> "price DESC, launched_at DESC, variant_id";
         };
+    }
+
+    @Override
+    public boolean hasInStockSize(VariantId variantId) {
+        return jdbc.sql("""
+                        SELECT EXISTS (SELECT 1 FROM catalog.listing_variant
+                                       WHERE variant_id = :id AND cardinality(in_stock_sizes) > 0)""").param("id", variantId.value()).query(Boolean.class).single();
     }
 
     @Override

@@ -37,8 +37,8 @@ class VisibleCategoriesTest {
     void du_lieu_vong_cha_con_khong_lam_treo() {
         CategoryId a = categoryId(10);
         CategoryId b = categoryId(11);
-        VisibleCategories looped =
-                VisibleCategories.from(List.of(new VisibleCategory(a, b, "A"), new VisibleCategory(b, a, "B")));
+        VisibleCategories looped = VisibleCategories.from(
+                List.of(new VisibleCategory(a, b, "A", "a"), new VisibleCategory(b, a, "B", "b")));
 
         assertThat(looped.lineageOf(a)).extracting(VisibleCategory::name).containsExactly("B", "A");
     }

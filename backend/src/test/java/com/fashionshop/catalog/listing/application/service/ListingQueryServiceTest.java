@@ -18,6 +18,7 @@ import com.fashionshop.catalog.listing.domain.valueobject.ListingFacetCounts;
 import com.fashionshop.catalog.listing.domain.valueobject.ListingPage;
 import com.fashionshop.catalog.listing.domain.valueobject.PriceRange;
 import com.fashionshop.catalog.listing.domain.valueobject.SearchTerms;
+import com.fashionshop.catalog.listing.domain.valueobject.VariantId;
 import com.fashionshop.common.domain.error.ErrorCode;
 import java.util.ArrayList;
 import java.util.List;
@@ -191,6 +192,11 @@ class ListingQueryServiceTest {
         @Override
         public ListingFacetCounts countFacets(ListingCriteria criteria) {
             return counts;
+        }
+
+        @Override
+        public boolean hasInStockSize(VariantId variantId) {
+            throw new UnsupportedOperationException();
         }
     }
 }
