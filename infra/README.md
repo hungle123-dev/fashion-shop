@@ -65,3 +65,17 @@ nó. Lệnh dưới dùng `curl -s -o /dev/null -w "%{http_code} %{redirect_url}
 | `https://shop.localhost/danh-muc/Nam` | `404` | Path sai định dạng là 404, không phải 400 (SRS-CAT-07) |
 
 Mã HTTP chỉ đúng khi trang không stream trước lúc gọi API: không thêm `loading.tsx` hay `<Suspense>` cho trang này.
+
+### Mã HTTP của trang sản phẩm (SRS-FE-24)
+
+Mã 6 ký tự cuối URL được sinh ngẫu nhiên lúc nạp mẫu, mỗi DB một khác. Lấy URL thật trong bảng đọc:
+`SELECT url_path FROM catalog.listing_variant WHERE product_name = 'Áo thun cổ tròn cotton'`. Ví dụ dưới dùng
+`ao-thun-co-tron-cotton-den-<mã>`, cùng cách gọi curl như trên:
+
+| URL | Kết quả mong đợi | Kiểm điều gì |
+|---|---|---|
+| `https://shop.localhost/san-pham/ao-thun-co-tron-cotton-den-<mã>` | `200` | Tìm thấy |
+| `https://shop.localhost/san-pham/sai-chu-<mã>` | `308` về URL chuẩn | Phần chữ sai vẫn tìm theo mã (SRS-CAT-06) |
+| `https://shop.localhost/san-pham/<MÃ VIẾT HOA>?utm=x` | `308` về URL chuẩn, giữ `?utm=x` | Mã không phân biệt hoa thường, giữ query (SRS-FE-04) |
+| `https://shop.localhost/san-pham/zzzzzz`, `.../abc` | `404` | Mã không có hoặc sai định dạng |
+| URL của sản phẩm nháp (`UPDATE catalog.product SET status = 'DRAFT'`) | `404` sau tối đa 60 giây cache | SRS-CAT-02 |
