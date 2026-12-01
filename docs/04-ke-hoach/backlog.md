@@ -83,7 +83,7 @@ Task của FS-2: `docker compose config --quiet`; build image backend; kiểm he
 | FS-16 | Story | Tìm kiếm | US-04; SRS-CAT-12 | Must | 2 | FS-15 | **Done** (`feat/catalog-search`) |
 | FS-17 | Story | `inventory.stock`: bảng tồn kho, tạo dòng khi có SKU mới (nghe `SkuCreated`), tình trạng còn hàng `GET` công khai | SRS-INV-02 – 06; US-08 | Must | 3 | FS-13, FS-3 | **Done** (`feat/inventory-stock`) |
 | FS-18 | Story | Trang chi tiết sản phẩm: chi tiết biến thể, chuyển màu, chọn size và tình trạng | US-06, US-07, US-08; SRS-CAT-06, 13; SRS-INV-05 | Must | 3 | FS-14, FS-17 | **Done** (`feat/product-detail`) |
-| FS-19 | Story | Bảng size trên trang sản phẩm | US-09; SRS-CAT-18 | Should | 1 | FS-18 | To Do |
+| FS-19 | Story | Bảng size trên trang sản phẩm | US-09; SRS-CAT-18 | Should | 1 | FS-18 | **Done** (`feat/size-chart`) |
 | FS-20 | Story | `location`: nạp đơn vị hành chính từ `infra/seed/locations`, API chọn tỉnh/xã | 02-catalog mục 9, SRS-LOC-01 | Must | 1 | FS-1 | To Do |
 
 Task của FS-13, chia hai phần:
@@ -114,6 +114,11 @@ Task của FS-18 (`feat/product-detail`):
 - **18a**: `GET /api/v1/variants/{code}` ở `catalog.listing`, hỏi product qua `ProductDetailPort` (product thêm `ProductQueryUseCase.findByVariantCode`). Domain: `VariantCode.parse` (không phân biệt hoa thường), `ProductDetailSnapshot.openableVariant` (SRS-CAT-02), `VariantPagePolicy` (ô chọn màu, `purchasable`, breadcrumb); tách `ListingPolicy.isVisible` dùng chung với bảng đọc. `anySizeInStock` đọc `in_stock_sizes`. Mọi trường hợp không mở được đều 404.
 - **18b**: trang `/san-pham/[slugCode]` render trên máy chủ, không `loading.tsx`: mã sai, nháp → 404; phần chữ sai, mã viết hoa → 308 giữ query. Ảnh vuốt ngang (scroll-snap) và phóng to trong `<dialog>`; giá gạch ngang, nhãn giảm; ô màu là link; mô tả, chất liệu, bảo quản; metadata, canonical, JSON-LD `Product`, `BreadcrumbList`. Cache tag `variant:<code>`, `category-tree` (bỏ `product:<id>`, xem SRS 10 bảng route).
 - **18c**: `PurchasePanel` trên trình duyệt gọi `GET /api/v1/stock` (`no-store`): SKU vắng hoặc hết thì gạch ngang, `aria-disabled`; nhãn "Sắp hết"; mọi size hết thì nút "Hết hàng"; chưa chọn size thì báo và focus nhóm size; lỗi tải thì vẫn chọn được, có nút thử lại. Không mua được thì không có nút. Thêm vào giỏ thật để FS-21 (hiện thông báo tạm).
+
+Task của FS-19 (`feat/size-chart`):
+
+- **19a**: product đọc bảng size đang gắn qua `SizeChartReadPort` (`JdbcClient`, `jsonb` đọc dạng chữ rồi Jackson đổi sang `List`), trả kèm `ProductDetailView`; listing chuyển tiếp thành `sizeChart` của `GET /api/v1/variants/{code}`, vắng mặt khi chưa gắn. Chỉ đọc: aggregate `SizeChart` và luật SRS-CAT-18 để FS-48.
+- **19b**: `SizeChartDialog` (nút "Hướng dẫn chọn size", `<dialog>`, `<table>` có `caption` và `th scope`), đặt ngoài `PurchasePanel` để màu không mua được vẫn xem được.
 
 **Mốc M2 xong khi:** từ menu vào danh mục, lọc, tìm, mở trang sản phẩm, chọn màu/size thấy tình trạng còn hàng; Lighthouse ≥ 90 trên trang danh mục (S7).
 
