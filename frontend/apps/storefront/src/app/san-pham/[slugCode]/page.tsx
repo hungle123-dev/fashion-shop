@@ -7,6 +7,7 @@ import { connection } from "next/server";
 import { ColorPicker } from "@/components/product/color-picker";
 import { ImageGallery } from "@/components/product/image-gallery";
 import { PurchasePanel } from "@/components/product/purchase-panel";
+import { SizeChartDialog } from "@/components/product/size-chart-dialog";
 import type { SearchParams } from "@/lib/listing-params";
 import { fetchVariant } from "@/lib/product";
 import {
@@ -103,6 +104,13 @@ function ProductView({ variant }: { variant: VariantDetail }) {
           </div>
 
           <ColorPicker colors={variant.colors} colorName={variant.colorName} />
+
+          {/* US-09: đặt ngoài PurchasePanel để màu không mua được vẫn xem được bảng size; chưa gắn thì không hiện */}
+          {variant.sizeChart !== undefined && (
+            <div className="-mb-2 flex justify-end">
+              <SizeChartDialog chart={variant.sizeChart} />
+            </div>
+          )}
 
           {variant.purchasable ? (
             <PurchasePanel skus={variant.skus} />
