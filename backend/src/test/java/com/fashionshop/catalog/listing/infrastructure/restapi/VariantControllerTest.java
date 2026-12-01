@@ -55,6 +55,7 @@ class VariantControllerTest {
                         List.of(new ImageView("sample/x2a2b3-1.webp", "Mặt trước", 1600, 2000)),
                         List.of(new ColorView("x2a2b3", "Đen", "#111111", "/san-pham/ao-thun-den-x2a2b3", true)),
                         List.of(new SkuView(SKU_M, "M")),
+                        null,
                         List.of(new BreadcrumbView("Nam", "nam")),
                         true));
 

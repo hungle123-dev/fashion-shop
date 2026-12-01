@@ -3,6 +3,7 @@ package com.fashionshop.catalog.product.application.service;
 import com.fashionshop.catalog.product.application.dto.ProductDetailView;
 import com.fashionshop.catalog.product.application.dto.ProductListingView;
 import com.fashionshop.catalog.product.application.dto.ProductView;
+import com.fashionshop.catalog.product.application.dto.SizeChartView;
 import com.fashionshop.catalog.product.application.dto.SkuView;
 import com.fashionshop.catalog.product.application.dto.VariantListingView;
 import com.fashionshop.catalog.product.application.dto.VariantSkuView;
@@ -134,7 +135,7 @@ final class ProductViews {
     }
 
     /** Đủ dữ liệu cho trang chi tiết biến thể (SRS-CAT-13); ảnh, SKU giữ thứ tự aggregate đã sắp. */
-    static ProductDetailView detail(Product product) {
+    static ProductDetailView detail(Product product, @Nullable SizeChartView sizeChart) {
         ProductDetails details = product.details();
         return new ProductDetailView(
                 product.id().value(),
@@ -145,6 +146,7 @@ final class ProductViews {
                 details.care(),
                 details.gender().name(),
                 details.primaryCategoryId().value(),
+                sizeChart,
                 product.variants().stream()
                         .map(variant -> detail(product, variant))
                         .toList());

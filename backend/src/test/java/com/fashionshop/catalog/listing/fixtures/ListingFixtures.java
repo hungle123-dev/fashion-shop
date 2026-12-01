@@ -166,7 +166,11 @@ public final class ListingFixtures {
                 variant.skus());
     }
 
-    /** Sản phẩm cho trang chi tiết, danh mục chính Nam/Áo thun. */
+    /** Bảng size gắn với sản phẩm chi tiết mặc định, như mọi sản phẩm mẫu đều có. */
+    public static final ProductDetailSnapshot.SizeChart AO_NAM_CHART = new ProductDetailSnapshot.SizeChart(
+            "Áo nam", List.of("Size", "Ngực (cm)"), List.of(List.of("S", "86 - 91"), List.of("M", "91 - 96")));
+
+    /** Sản phẩm cho trang chi tiết, danh mục chính Nam/Áo thun, gắn bảng size "Áo nam". */
     public static ProductDetailSnapshot aDetailProduct(ProductStatus status, VariantDetailSnapshot... variants) {
         return aDetailProduct(status, NAM_AO_THUN, variants);
     }
@@ -182,6 +186,22 @@ public final class ListingFixtures {
                 "Giặt máy",
                 "UNISEX",
                 primary,
+                AO_NAM_CHART,
                 List.of(variants));
+    }
+
+    /** Cùng sản phẩm nhưng chưa gắn bảng size (US-09 #2). */
+    public static ProductDetailSnapshot withoutSizeChart(ProductDetailSnapshot product) {
+        return new ProductDetailSnapshot(
+                product.id(),
+                product.name(),
+                product.status(),
+                product.description(),
+                product.material(),
+                product.care(),
+                product.gender(),
+                product.primaryCategoryId(),
+                null,
+                product.variants());
     }
 }

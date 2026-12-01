@@ -4,6 +4,7 @@ import static com.fashionshop.catalog.listing.fixtures.ListingFixtures.aDetailPr
 import static com.fashionshop.catalog.listing.fixtures.ListingFixtures.aDetailVariant;
 import static com.fashionshop.catalog.listing.fixtures.ListingFixtures.uuid;
 import static com.fashionshop.catalog.listing.fixtures.ListingFixtures.visibleCategoryList;
+import static com.fashionshop.catalog.listing.fixtures.ListingFixtures.withoutSizeChart;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -11,6 +12,7 @@ import com.fashionshop.catalog.listing.application.dto.VariantDetailView;
 import com.fashionshop.catalog.listing.application.dto.VariantDetailView.BreadcrumbView;
 import com.fashionshop.catalog.listing.application.dto.VariantDetailView.ColorView;
 import com.fashionshop.catalog.listing.application.dto.VariantDetailView.ImageView;
+import com.fashionshop.catalog.listing.application.dto.VariantDetailView.SizeChartView;
 import com.fashionshop.catalog.listing.application.dto.VariantDetailView.SkuView;
 import com.fashionshop.catalog.listing.application.port.driven.ListingReadPort;
 import com.fashionshop.catalog.listing.domain.exception.ListingVariantNotFoundException;
@@ -77,6 +79,18 @@ class VariantQueryServiceTest {
         assertThat(view.breadcrumb())
                 .containsExactly(new BreadcrumbView("Nam", "nam"), new BreadcrumbView("Áo thun", "nam/ao-thun"));
         assertThat(view.anySizeInStock()).isTrue();
+        assertThat(view.sizeChart())
+                .isEqualTo(new SizeChartView(
+                        "Áo nam",
+                        List.of("Size", "Ngực (cm)"),
+                        List.of(List.of("S", "86 - 91"), List.of("M", "91 - 96"))));
+    }
+
+    @Test
+    void US09_AC2_chua_gan_bang_size_thi_khong_co() {
+        stored = withoutSizeChart(aDetailProduct(ProductStatus.ACTIVE, DEN, TRANG));
+
+        assertThat(service.detail("x2a2b3").sizeChart()).isNull();
     }
 
     @Test

@@ -8,6 +8,7 @@ import com.fashionshop.catalog.product.domain.valueobject.NewVariant;
 import com.fashionshop.catalog.product.domain.valueobject.NewVariantImage;
 import com.fashionshop.catalog.product.domain.valueobject.ProductDetails;
 import com.fashionshop.catalog.product.domain.valueobject.ProductId;
+import com.fashionshop.catalog.product.domain.valueobject.SizeChartId;
 import com.fashionshop.catalog.product.domain.valueobject.SizeLabel;
 import com.fashionshop.catalog.product.domain.valueobject.VariantCode;
 import com.fashionshop.catalog.product.domain.valueobject.VariantColor;
@@ -20,6 +21,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /** Dữ liệu sản phẩm cho test (SRS-TST-02). Id đánh số để đọc test dễ, vẫn đúng định dạng UUIDv7. */
 public final class ProductFixtures {
@@ -49,8 +51,12 @@ public final class ProductFixtures {
     }
 
     public static ProductDetails details(String name) {
+        return details(name, null);
+    }
+
+    public static ProductDetails details(String name, @Nullable SizeChartId sizeChartId) {
         return new ProductDetails(
-                name, "<p>Vải mát</p>", "100% cotton", "Giặt máy", categoryId(1), Set.of(), Gender.MEN, null);
+                name, "<p>Vải mát</p>", "100% cotton", "Giặt máy", categoryId(1), Set.of(), Gender.MEN, sizeChartId);
     }
 
     public static NewVariant newVariant(String code, String colorName, long price, String... sizes) {
@@ -65,11 +71,15 @@ public final class ProductFixtures {
         return new NewVariantImage(storageKey, "Áo thun đen mặt trước", 1600, 2000);
     }
 
-    /** Sản phẩm nháp một màu đen (mã {@code x7km2p}) hai size S, M. */
+    /** Sản phẩm nháp một màu đen (mã {@code x7km2p}) hai size S, M, chưa gắn bảng size. */
     public static Product aDraftProduct(IdGenerator ids) {
+        return aDraftProduct(ids, null);
+    }
+
+    public static Product aDraftProduct(IdGenerator ids, @Nullable SizeChartId sizeChartId) {
         return Product.create(
                 new ProductId(uuid(1)),
-                details("Áo thun chạy bộ"),
+                details("Áo thun chạy bộ", sizeChartId),
                 List.of(newVariant("x7km2p", "Đen", 199_000, "S", "M")),
                 ids,
                 NOW,

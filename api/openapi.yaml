@@ -182,7 +182,7 @@ paths:
         Trang mở được khi sản phẩm ACTIVE hoặc DISCONTINUED và biến thể có ảnh (SRS-CAT-02); nháp, chưa có ảnh, mã sai
         định dạng hay không có → 404. Không có tình trạng còn hàng từng size: trang gọi GET /api/v1/stock trên trình
         duyệt (SRS-INV-05). Storefront so canonicalPath với URL đang mở, khác thì chuyển hướng 308 (SRS-CAT-06).
-        Chưa có sizeChart (FS-19); không có bảng size thì trường này vắng mặt.
+        Sản phẩm chưa gắn bảng size thì không có trường sizeChart (US-09 #2).
       tags: [catalog]
       parameters:
         - name: code
@@ -316,6 +316,24 @@ components:
             properties:
               skuId: { type: string, format: uuid }
               size: { type: string, example: M }
+        sizeChart:
+          type: object
+          description: Bảng size đang gắn (US-09); vắng mặt khi sản phẩm chưa gắn
+          required: [name, columns, rows]
+          properties:
+            name: { type: string, example: Áo nam }
+            columns:
+              type: array
+              description: Tiêu đề cột, cột đầu là size
+              items: { type: string }
+              example: [Size, Ngực (cm), Dài áo (cm)]
+            rows:
+              type: array
+              description: Mỗi dòng một size, cùng số ô với columns
+              items:
+                type: array
+                items: { type: string }
+              example: [[S, 86 - 91, '68'], [M, 91 - 96, '70']]
         breadcrumb:
           type: array
           description: Danh mục chính và tổ tiên từ gốc xuống; rỗng khi danh mục chính đang ẩn

@@ -3,9 +3,11 @@ package com.fashionshop.api;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fashionshop.TestcontainersConfiguration;
+import java.sql.Types;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
@@ -83,7 +85,34 @@ class VariantApiIT {
                 .jsonPath("$.breadcrumb[0].path")
                 .isEqualTo("nam")
                 .jsonPath("$.breadcrumb[1].path")
-                .isEqualTo("nam/ao-thun");
+                .isEqualTo("nam/ao-thun")
+                .jsonPath("$.sizeChart.name")
+                .isEqualTo("Áo nam")
+                .jsonPath("$.sizeChart.columns")
+                .isEqualTo(List.of("Size", "Ngực (cm)", "Dài áo (cm)"))
+                .jsonPath("$.sizeChart.rows[1]")
+                .isEqualTo(List.of("M", "91 - 96", "70"));
+    }
+
+    @Test
+    void US09_AC2_chua_gan_bang_size_thi_khong_co_truong_size_chart() {
+        UUID chartId = jdbc.sql("SELECT size_chart_id FROM catalog.product WHERE id = :id")
+                .param("id", productId)
+                .query(UUID.class)
+                .single();
+        try {
+            setSizeChart(null);
+            client.get()
+                    .uri("/api/v1/variants/" + code)
+                    .exchange()
+                    .expectStatus()
+                    .isOk()
+                    .expectBody()
+                    .jsonPath("$.sizeChart")
+                    .doesNotExist();
+        } finally {
+            setSizeChart(chartId); // Context dùng chung với test khác: trả lại như lúc nạp mẫu
+        }
     }
 
     @Test
@@ -131,6 +160,13 @@ class VariantApiIT {
             // Context dùng chung với test khác (server ở luồng khác, không rollback được): trả lại như lúc nạp mẫu
             setStatus("ACTIVE");
         }
+    }
+
+    private void setSizeChart(@Nullable UUID chartId) {
+        jdbc.sql("UPDATE catalog.product SET size_chart_id = :chartId WHERE id = :id")
+                .param("chartId", chartId, Types.OTHER)
+                .param("id", productId)
+                .update();
     }
 
     private void setStatus(String status) {
