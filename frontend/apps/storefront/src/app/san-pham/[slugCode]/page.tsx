@@ -6,6 +6,7 @@ import { notFound, permanentRedirect } from "next/navigation";
 import { connection } from "next/server";
 import { ColorPicker } from "@/components/product/color-picker";
 import { ImageGallery } from "@/components/product/image-gallery";
+import { PurchasePanel } from "@/components/product/purchase-panel";
 import type { SearchParams } from "@/lib/listing-params";
 import { fetchVariant } from "@/lib/product";
 import {
@@ -103,17 +104,12 @@ function ProductView({ variant }: { variant: VariantDetail }) {
 
           <ColorPicker colors={variant.colors} colorName={variant.colorName} />
 
-          {variant.skus.length > 0 && (
-            <div>
-              <p className="text-sm">Size</p>
-              <ul className="mt-2 flex flex-wrap gap-2">
-                {variant.skus.map((sku) => (
-                  <li key={sku.skuId} className="min-w-12 rounded border border-neutral-300 px-3 py-2 text-center text-sm">
-                    {sku.size}
-                  </li>
-                ))}
-              </ul>
-            </div>
+          {variant.purchasable ? (
+            <PurchasePanel skus={variant.skus} />
+          ) : (
+            // Không mua được: sản phẩm ngừng bán (đã có nhãn ở trên), hoặc riêng màu này ngừng bán, hoặc danh mục chính
+            // đang ẩn (SRS-CAT-13). Không có nút thêm vào giỏ, không hỏi tồn kho
+            !discontinued && <p className="text-sm text-neutral-700">Màu này hiện không còn bán.</p>
           )}
 
           <ProductInfo product={product} />

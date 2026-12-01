@@ -82,7 +82,7 @@ Task của FS-2: `docker compose config --quiet`; build image backend; kiểm he
 | FS-15 | Story | Danh sách theo danh mục: lọc, sắp xếp, chia trang | US-01, US-02, US-03, US-05; SRS-CAT-11; SRS-FE-06 | Must | 5 | FS-11, FS-14 | **Done** (`feat/catalog-listings`) |
 | FS-16 | Story | Tìm kiếm | US-04; SRS-CAT-12 | Must | 2 | FS-15 | **Done** (`feat/catalog-search`) |
 | FS-17 | Story | `inventory.stock`: bảng tồn kho, tạo dòng khi có SKU mới (nghe `SkuCreated`), tình trạng còn hàng `GET` công khai | SRS-INV-02 – 06; US-08 | Must | 3 | FS-13, FS-3 | **Done** (`feat/inventory-stock`) |
-| FS-18 | Story | Trang chi tiết sản phẩm: chi tiết biến thể, chuyển màu, chọn size và tình trạng | US-06, US-07, US-08; SRS-CAT-06, 13; SRS-INV-05 | Must | 3 | FS-14, FS-17 | To Do |
+| FS-18 | Story | Trang chi tiết sản phẩm: chi tiết biến thể, chuyển màu, chọn size và tình trạng | US-06, US-07, US-08; SRS-CAT-06, 13; SRS-INV-05 | Must | 3 | FS-14, FS-17 | **Done** (`feat/product-detail`) |
 | FS-19 | Story | Bảng size trên trang sản phẩm | US-09; SRS-CAT-18 | Should | 1 | FS-18 | To Do |
 | FS-20 | Story | `location`: nạp đơn vị hành chính từ `infra/seed/locations`, API chọn tỉnh/xã | 02-catalog mục 9, SRS-LOC-01 | Must | 1 | FS-1 | To Do |
 
@@ -108,6 +108,12 @@ Task của FS-17, làm cùng FS-3 (`feat/inventory-stock`):
 - **17a**: FS-3. ShedLock (`common.shedlock`, `common.scheduling`), `EventRepublishJob` (JOB-04: gửi lại sự kiện lỗi quá `min-age`, báo một lần sự kiện bị bỏ), `EventArchiveCleanupJob` (JOB-08: xoá archive quá 7 ngày).
 - **17b**: module `inventory` (`allowedDependencies` common, catalog, settings). Bảng `stock_item`, `stock_movement`; `CatalogEventListener` nghe `SkuCreated` tạo dòng tồn 0; `AdjustStockUseCase` (SRS-INV-07: cập nhật có điều kiện, `FOR UPDATE` lấy tồn trước, lịch sử, phát `StockStatusChanged` khi qua mốc 0); `GET /api/v1/stock?sku_id=` (không cache). Product: `SkuQueryUseCase.skus`, `allSkuIds`. Dev: `SampleStockJob` nhập tồn mẫu (có SKU hết hàng, sắp hết, còn nhiều). Màn quản trị điều chỉnh tồn để lại FS-40 trở đi.
 - **17c**: `catalog.sku_stock_state`, `ApplySkuStockStatusUseCase` (bỏ sự kiện cũ theo `stock_version`, tính lại `in_stock_sizes`, phát `ListingStockChanged`); `StockEventListener` của inventory chuyển tiếp (SRS-DEC-11); dựng lại bảng đọc tính `in_stock_sizes` từ `sku_stock_state`. Kết quả: trang danh mục lọc size có kết quả.
+
+Task của FS-18 (`feat/product-detail`):
+
+- **18a**: `GET /api/v1/variants/{code}` ở `catalog.listing`, hỏi product qua `ProductDetailPort` (product thêm `ProductQueryUseCase.findByVariantCode`). Domain: `VariantCode.parse` (không phân biệt hoa thường), `ProductDetailSnapshot.openableVariant` (SRS-CAT-02), `VariantPagePolicy` (ô chọn màu, `purchasable`, breadcrumb); tách `ListingPolicy.isVisible` dùng chung với bảng đọc. `anySizeInStock` đọc `in_stock_sizes`. Mọi trường hợp không mở được đều 404.
+- **18b**: trang `/san-pham/[slugCode]` render trên máy chủ, không `loading.tsx`: mã sai, nháp → 404; phần chữ sai, mã viết hoa → 308 giữ query. Ảnh vuốt ngang (scroll-snap) và phóng to trong `<dialog>`; giá gạch ngang, nhãn giảm; ô màu là link; mô tả, chất liệu, bảo quản; metadata, canonical, JSON-LD `Product`, `BreadcrumbList`. Cache tag `variant:<code>`, `category-tree` (bỏ `product:<id>`, xem SRS 10 bảng route).
+- **18c**: `PurchasePanel` trên trình duyệt gọi `GET /api/v1/stock` (`no-store`): SKU vắng hoặc hết thì gạch ngang, `aria-disabled`; nhãn "Sắp hết"; mọi size hết thì nút "Hết hàng"; chưa chọn size thì báo và focus nhóm size; lỗi tải thì vẫn chọn được, có nút thử lại. Không mua được thì không có nút. Thêm vào giỏ thật để FS-21 (hiện thông báo tạm).
 
 **Mốc M2 xong khi:** từ menu vào danh mục, lọc, tìm, mở trang sản phẩm, chọn màu/size thấy tình trạng còn hàng; Lighthouse ≥ 90 trên trang danh mục (S7).
 
