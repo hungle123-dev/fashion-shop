@@ -354,6 +354,9 @@ Giới hạn số giá trị lặp để một URL bịa không dựng được 
 ```
 
 - `colors` chỉ gồm biến thể hiển thị (US-07 #1, #3) cộng biến thể hiện tại.
+- Mã không phân biệt hoa thường (SRS-CAT-06); `variantCode` và `canonicalPath` luôn chữ thường. Mã sai định dạng, không có, sản phẩm nháp, biến thể chưa có ảnh: cùng 404 `NOT_FOUND`, không lộ lý do (không lộ sản phẩm nháp).
+- Danh mục chính đang ẩn (giả định, BRD chưa nói): trang vẫn mở theo SRS-CAT-02, `purchasable = false` vì biến thể không còn hiển thị, `breadcrumb` rỗng vì link sẽ dẫn vào trang danh mục 404.
+- Luật "biến thể hiển thị" dùng chung một hàm với bảng đọc (`ListingPolicy.isVisible`), để màu hiện ở trang danh mục và màu trong ô chọn màu không lệch nhau.
 - `skus` sắp theo `size_sort`. Tình trạng còn hàng **không** có ở đây; frontend gọi `GET /api/v1/stock` (03-inventory SRS-INV-05).
 - `sizeChart` không có thì bỏ trường (US-09 #2).
 - `status = DISCONTINUED` → `purchasable = false` (US-06 #3).

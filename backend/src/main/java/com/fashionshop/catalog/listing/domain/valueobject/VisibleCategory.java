@@ -9,11 +9,14 @@ import org.jspecify.annotations.Nullable;
  * luật đó thuộc context category, listing chỉ nhận kết quả.
  *
  * @param parentId null với danh mục gốc
+ * @param path path trần ({@code nam/ao-thun}) cho link breadcrumb của trang sản phẩm (SRS-CAT-13)
  */
-public record VisibleCategory(CategoryId id, @Nullable CategoryId parentId, String name) implements ValueObject {
+public record VisibleCategory(CategoryId id, @Nullable CategoryId parentId, String name, String path)
+        implements ValueObject {
 
     public VisibleCategory {
         Objects.requireNonNull(id, "id");
         Objects.requireNonNull(name, "name");
+        Objects.requireNonNull(path, "path");
     }
 }

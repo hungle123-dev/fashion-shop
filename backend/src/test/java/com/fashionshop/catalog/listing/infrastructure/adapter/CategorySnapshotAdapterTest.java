@@ -26,9 +26,9 @@ class CategorySnapshotAdapterTest {
 
         assertThat(adapter.findVisible())
                 .containsExactly(
-                        new VisibleCategory(NAM, null, "Nam"),
-                        new VisibleCategory(NAM_AO_THUN, NAM, "Áo thun"),
-                        new VisibleCategory(NU, null, "Nữ"));
+                        new VisibleCategory(NAM, null, "Nam", "nam"),
+                        new VisibleCategory(NAM_AO_THUN, NAM, "Áo thun", "nam/ao-thun"),
+                        new VisibleCategory(NU, null, "Nữ", "nu"));
     }
 
     /** Use case giả chỉ trả cây; adapter không được gọi gì khác. */

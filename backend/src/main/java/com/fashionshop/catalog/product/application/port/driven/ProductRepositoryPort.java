@@ -31,6 +31,9 @@ public interface ProductRepositoryPort {
     /** Id mọi SKU, không nạp aggregate. */
     List<SkuId> findAllSkuIds();
 
+    /** Sản phẩm chứa biến thể có mã này, nạp đủ aggregate (trang chi tiết biến thể, SRS-CAT-13). */
+    Optional<Product> findByVariantCode(VariantCode code);
+
     /** Bảng sản phẩm có dòng nào chưa. */
     boolean existsAny();
 

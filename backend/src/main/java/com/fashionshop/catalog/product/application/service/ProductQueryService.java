@@ -1,9 +1,12 @@
 package com.fashionshop.catalog.product.application.service;
 
+import com.fashionshop.catalog.product.application.dto.ProductDetailView;
 import com.fashionshop.catalog.product.application.dto.ProductListingView;
 import com.fashionshop.catalog.product.application.port.driven.ProductRepositoryPort;
 import com.fashionshop.catalog.product.application.port.driving.ProductQueryUseCase;
+import com.fashionshop.catalog.product.domain.valueobject.VariantCode;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,5 +33,13 @@ class ProductQueryService implements ProductQueryUseCase {
     @Transactional(readOnly = true)
     public List<ProductListingView> findAllForListing() {
         return products.findAll().stream().map(ProductViews::forListing).toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<ProductDetailView> findByVariantCode(String variantCode) {
+        return VariantCode.parse(variantCode)
+                .flatMap(products::findByVariantCode)
+                .map(ProductViews::detail);
     }
 }

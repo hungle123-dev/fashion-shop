@@ -68,6 +68,14 @@ public final class InMemoryProducts implements ProductRepositoryPort {
     }
 
     @Override
+    public Optional<Product> findByVariantCode(VariantCode code) {
+        return byId.values().stream()
+                .filter(product -> product.variants().stream()
+                        .anyMatch(variant -> variant.code().equals(code)))
+                .findFirst();
+    }
+
+    @Override
     public boolean existsAny() {
         return !byId.isEmpty();
     }

@@ -174,6 +174,35 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+  /api/v1/variants/{code}:
+    get:
+      operationId: getVariantDetail
+      summary: Chi tiết một biến thể cho trang sản phẩm (SRS-CAT-13)
+      description: |
+        Trang mở được khi sản phẩm ACTIVE hoặc DISCONTINUED và biến thể có ảnh (SRS-CAT-02); nháp, chưa có ảnh, mã sai
+        định dạng hay không có → 404. Không có tình trạng còn hàng từng size: trang gọi GET /api/v1/stock trên trình
+        duyệt (SRS-INV-05). Storefront so canonicalPath với URL đang mở, khác thì chuyển hướng 308 (SRS-CAT-06).
+        Chưa có sizeChart (FS-19); không có bảng size thì trường này vắng mặt.
+      tags: [catalog]
+      parameters:
+        - name: code
+          in: path
+          required: true
+          description: Mã biến thể 6 ký tự, không phân biệt hoa thường
+          schema: { type: string, example: x1a2b3 }
+      responses:
+        '200':
+          description: Trang của biến thể
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VariantDetail'
+        '404':
+          description: Không có trang mở được với mã này (NOT_FOUND)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
   /api/v1/stock:
     get:
       summary: Tình trạng còn hàng của các SKU (SRS-INV-05)
@@ -229,6 +258,74 @@ components:
               skuId: { type: string, format: uuid }
               status:
                 $ref: '#/components/schemas/StockStatus'
+    VariantDetail:
+      type: object
+      required: [variantCode, canonicalPath, status, purchasable, product, colorName, colorHex, price, discountPercent, images, colors, skus, breadcrumb, anySizeInStock]
+      properties:
+        variantCode: { type: string, example: x1a2b3, description: Luôn chữ thường }
+        canonicalPath: { type: string, example: /san-pham/ao-thun-chay-bo-den-x1a2b3, description: URL trang chuẩn hiện tại }
+        status:
+          type: string
+          enum: [ACTIVE, DISCONTINUED]
+          description: 'Trạng thái sản phẩm. DISCONTINUED thì hiện nhãn "Ngừng bán", không có nút thêm vào giỏ (US-06 #3)'
+        purchasable: { type: boolean, description: Biến thể hiển thị được (SRS-CAT-01); false thì không cho thêm vào giỏ }
+        product:
+          type: object
+          required: [id, name, description, material, care, gender]
+          properties:
+            id: { type: string, format: uuid }
+            name: { type: string, example: Áo thun Chạy bộ }
+            description: { type: string, description: HTML đã lọc lúc ghi (SRS-GEN-26); có thể rỗng }
+            material: { type: string, description: Có thể rỗng }
+            care: { type: string, description: Có thể rỗng }
+            gender: { type: string, enum: [MEN, WOMEN, KIDS, UNISEX] }
+        colorName: { type: string, example: Đen }
+        colorHex: { type: string, example: '#111111' }
+        price: { type: integer, format: int64, example: 750000, description: Giá bán, VND }
+        compareAtPrice: { type: integer, format: int64, example: 1000000, description: Giá gốc; bỏ khỏi body khi không giảm giá }
+        discountPercent: { type: integer, example: 25, description: 0 khi không giảm giá (SRS-CAT-05) }
+        images:
+          type: array
+          description: Theo thứ tự hiển thị, có ít nhất một ảnh
+          items:
+            type: object
+            required: [url, alt, width, height]
+            properties:
+              url: { type: string, example: /sample/x1a2b3-1.webp }
+              alt: { type: string }
+              width: { type: integer, example: 1600 }
+              height: { type: integer, example: 2000 }
+        colors:
+          type: array
+          description: Màu hiển thị của mẫu cộng màu đang xem, theo thứ tự hiển thị (US-07)
+          items:
+            type: object
+            required: [variantCode, colorName, colorHex, path, current]
+            properties:
+              variantCode: { type: string }
+              colorName: { type: string }
+              colorHex: { type: string }
+              path: { type: string, example: /san-pham/ao-thun-chay-bo-trang-x1a2b4, description: URL trang đầy đủ }
+              current: { type: boolean }
+        skus:
+          type: array
+          description: Theo thứ tự size; tình trạng còn hàng lấy ở GET /api/v1/stock
+          items:
+            type: object
+            required: [skuId, size]
+            properties:
+              skuId: { type: string, format: uuid }
+              size: { type: string, example: M }
+        breadcrumb:
+          type: array
+          description: Danh mục chính và tổ tiên từ gốc xuống; rỗng khi danh mục chính đang ẩn
+          items:
+            type: object
+            required: [name, path]
+            properties:
+              name: { type: string, example: Nam }
+              path: { type: string, example: nam, description: Path trần, frontend ghép /danh-muc/ }
+        anySizeInStock: { type: boolean, description: 'Có size nào còn hàng, cho dữ liệu có cấu trúc (US-47 #1)' }
     ColorFamily:
       description: 14 nhóm màu (SRS-CAT-03)
       type: string

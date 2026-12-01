@@ -16,3 +16,6 @@ export type ListingFacets = components["schemas"]["ListingFacets"];
 export type FacetValue = components["schemas"]["FacetValue"];
 export type PriceRange = components["schemas"]["PriceRange"];
 export type ListingSort = NonNullable<NonNullable<operations["getListings"]["parameters"]["query"]>["sort"]>;
+export type VariantDetail = components["schemas"]["VariantDetail"];
+export type StockStatus = components["schemas"]["StockStatus"];
+export type StockStatusList = components["schemas"]["StockStatusList"];

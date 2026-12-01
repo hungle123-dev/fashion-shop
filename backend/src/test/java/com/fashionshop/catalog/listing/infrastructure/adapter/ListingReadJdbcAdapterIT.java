@@ -127,6 +127,15 @@ class ListingReadJdbcAdapterIT {
                         4)));
     }
 
+    // ------------------------------------------------------------------ trang chi tiết
+
+    @Test
+    void SRS_CAT_13_bien_the_co_size_con_hang_hay_khong() {
+        assertThat(adapter.hasInStockSize(variantId(1))).isTrue();
+        assertThat(adapter.hasInStockSize(variantId(4))).isFalse();
+        assertThat(adapter.hasInStockSize(variantId(99))).isFalse();
+    }
+
     // ------------------------------------------------------------------ trang
 
     @Test

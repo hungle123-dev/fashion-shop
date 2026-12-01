@@ -48,6 +48,14 @@ class ProductPersistenceAdapter implements ProductRepositoryPort {
     }
 
     @Override
+    public Optional<Product> findByVariantCode(VariantCode code) {
+        return repository
+                .findProductIdByVariantCode(code.value())
+                .flatMap(repository::findById)
+                .map(ProductMapper::toDomain);
+    }
+
+    @Override
     public List<Product> findAll() {
         return repository.findAll().stream().map(ProductMapper::toDomain).toList();
     }

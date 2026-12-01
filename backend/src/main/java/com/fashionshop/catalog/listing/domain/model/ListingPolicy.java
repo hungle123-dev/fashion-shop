@@ -33,17 +33,24 @@ public final class ListingPolicy {
     }
 
     /**
+     * Biến thể hiển thị (SRS-CAT-01): dùng chung cho bảng đọc (danh mục, tìm kiếm) và ô chọn màu của trang sản phẩm
+     * (SRS-CAT-13), để hai nơi không lệch nhau. Nhận giá trị rời vì hai nơi có kiểu snapshot khác nhau.
+     */
+    public boolean isVisible(
+            boolean productActive, CategoryId primaryCategoryId, boolean variantActive, boolean hasImage) {
+        return productActive && categories.contains(primaryCategoryId) && variantActive && hasImage;
+    }
+
+    /**
      * @param storedInStockSizes size còn hàng theo biến thể, đọc từ {@code sku_stock_state} (SRS-CAT-10): trạng thái
      *     đến từ inventory, không có trong dữ liệu catalog. Biến thể chưa có trạng thái nào thì rỗng: SKU mới có tồn
      *     kho 0 cho tới khi nhập hàng.
      * @return rỗng nếu sản phẩm không có biến thể hiển thị nào
      */
     public List<ListingVariant> rowsFor(ProductSnapshot product, Map<VariantId, List<String>> storedInStockSizes) {
-        if (!product.active() || !categories.contains(product.primaryCategoryId())) {
-            return List.of();
-        }
         List<VariantSnapshot> visible = product.variants().stream()
-                .filter(variant -> variant.active() && variant.coverImage() != null)
+                .filter(variant -> isVisible(
+                        product.active(), product.primaryCategoryId(), variant.active(), variant.coverImage() != null))
                 .toList();
         if (visible.isEmpty()) {
             return List.of();
