@@ -95,3 +95,7 @@ shop:
       archive-cleanup:
         cron: "0 30 4 * * *"
         retention: 7d
+  location:
+    # SRS-LOC-01: file đơn vị hành chính nạp lúc khởi động (DivisionDatasetJob). Tên file là phiên bản; đổi dữ liệu thì
+    # sinh file mới bằng scripts/convert-locations.py rồi trỏ sang đây
+    dataset: classpath:seed/locations/2026-09-20.json

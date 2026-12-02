@@ -726,7 +726,7 @@ Mỗi tiêu chí chấp nhận trong user story có mã test tương ứng, ví 
 | AR-5 | Spring Modulith, Spring Boot bản mới có thay đổi lớn | Thấp | Chốt phiên bản khi tạo khung, cập nhật có kế hoạch |
 | AR-6 | Một máy chủ demo là điểm hỏng duy nhất | Vừa | Ghi rõ trong báo cáo S11, nêu đường mở rộng ở 9.3 |
 | AR-7 | Một người phải vận hành nhiều thành phần | Vừa | Giữ số container ít nhất có thể, mọi thứ trong Docker Compose |
-| AR-8 | Dữ liệu địa chỉ hành chính 2025 chưa có nguồn chắc chắn | Vừa | Module `location` nạp từ file dữ liệu có phiên bản, dễ thay (DEP-03) |
+| AR-8 | Dữ liệu địa chỉ hành chính 2025 có thể còn thay đổi sau sắp xếp | Thấp | Module `location` nạp từ file dữ liệu có phiên bản, dễ thay (DEP-03). Nguồn đã chốt ở OPEN-4 |
 
 ---
 
@@ -766,6 +766,6 @@ Mỗi tiêu chí chấp nhận trong user story có mã test tương ứng, ví 
 | OPEN-1 | Q5: có demo công khai không, chi phí bao nhiêu | Một máy chủ ảo nhỏ ở chặng 3 | Chỉ ảnh hưởng mục 9.2 và ADR-013 |
 | OPEN-2 | Q7: công nghệ đã quen, muốn học mới | Stack ở mục 4 | Có thể đổi thư viện, không đổi kiến trúc |
 | ~~OPEN-3~~ | Spring Data JDBC hay JPA cho lớp lưu trữ | **Đã chốt:** Spring Data JDBC ([ADR-014](adr/ADR-014-spring-data-jdbc.md)) | |
-| OPEN-4 | Nguồn dữ liệu đơn vị hành chính 2025 | Chưa chọn | Chỉ file dữ liệu của module `location` (DEP-03) |
+| ~~OPEN-4~~ | Nguồn dữ liệu đơn vị hành chính 2025 | **Đã chốt (FS-20):** Quyết định 19/2025/QĐ-TTg (34 tỉnh, 3.321 xã) và các nghị quyết sửa đổi, lấy qua github.com/ThangLeQuoc/vietnamese-provinces-database (MIT) ở commit cố định, chuyển bằng `scripts/convert-locations.py` | Chỉ file dữ liệu của module `location` (DEP-03) |
 | OPEN-5 | Dịch vụ email cho bản demo | Chưa chọn | Chỉ adapter email |
 | OPEN-6 | Một backend phục vụ hai realm với hai cookie phiên (`SHOP_SESSION`, `ADMIN_SESSION`) trên hai tên miền (SRS 01 mục 4). Spring Session mặc định chỉ có một cấu hình cookie | Kiểm chứng khi tạo khung dự án; có thể cần `HttpSessionIdResolver` tự viết chọn cookie theo tên miền | Chỉ cấu hình bảo mật ở `common.security` |

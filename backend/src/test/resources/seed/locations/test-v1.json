@@ -1,0 +1,14 @@
+{
+  "version": "2026-01-01",
+  "source": "Dữ liệu thử của DivisionDatasetJobIT",
+  "provinces": [
+    { "code": "01", "name": "Thành phố Hà Nội", "wards": [
+      {"code": "00004", "name": "Phường Ba Đình"},
+      {"code": "00008", "name": "Phường Ngọc Hà"}
+    ] },
+    { "code": "79", "name": "Thành phố Hồ Chí Minh", "wards": [
+      {"code": "26734", "name": "Phường Sài Gòn"},
+      {"code": "26743", "name": "Phường Bến Thành"}
+    ] }
+  ]
+}

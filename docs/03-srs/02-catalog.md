@@ -462,11 +462,11 @@ CREATE TABLE location.ward (
 CREATE TABLE location.dataset_version (version varchar(20) PRIMARY KEY, source varchar(300) NOT NULL, loaded_at timestamptz NOT NULL);
 ```
 
-**SRS-LOC-01.** Dữ liệu nằm trong `infra/seed/locations/<version>.json` kèm nguồn. Khi khởi động, nếu phiên bản trong file mới hơn `dataset_version` thì nạp lại: thêm mã mới, sửa tên; mã không còn trong file thì đặt `active = false`, **không xoá** (sổ địa chỉ của khách có thể đang dùng). Đơn hàng không bị ảnh hưởng vì lưu tên tại lúc đặt. `resolve` chỉ nhận phường `active`; địa chỉ đã lưu trỏ tới phường không còn hoạt động thì checkout yêu cầu chọn lại. Nguồn dữ liệu là OPEN-4 của SAD.
+**SRS-LOC-01.** Dữ liệu nằm trong `backend/src/main/resources/seed/locations/<version>.json` kèm nguồn, `<version>` dạng `yyyy-MM-dd` (ngày dữ liệu có hiệu lực); thuộc tính `shop.location.dataset` trỏ tới file đang dùng. Đặt trong classpath chứ không ở `infra/seed` như bản trước: image backend build từ thư mục `backend/` nên không thấy `infra/`, còn classpath thì có sẵn trong jar, trong IT và CI (FS-20). File sinh bằng `scripts/convert-locations.py`. Khi khởi động (mọi profile), nếu phiên bản trong file mới hơn `dataset_version` thì nạp lại: thêm mã mới, sửa tên; mã không còn trong file thì đặt `active = false`, **không xoá** (sổ địa chỉ của khách có thể đang dùng). Đơn hàng không bị ảnh hưởng vì lưu tên tại lúc đặt. `resolve` chỉ nhận phường `active`; địa chỉ đã lưu trỏ tới phường không còn hoạt động thì checkout yêu cầu chọn lại. File sai (mã trùng, sai định dạng, tên rỗng) hoặc thiếu một tỉnh đang có trong database thì ứng dụng **không khởi động**: bảng `province` không có cột `active` nên không tắt được tỉnh, cần người xử lý. Nguồn dữ liệu: Quyết định 19/2025/QĐ-TTg (mã tỉnh 2 chữ số, mã xã 5 chữ số) cùng các nghị quyết sửa đổi, lấy qua bản chuyển sẵn có giấy phép MIT (SAD OPEN-4).
 
 | API | Mô tả |
 |---|---|
 | `GET /api/v1/locations/provinces` | Danh sách tỉnh, thành phố. `Cache-Control: public, max-age=86400` |
-| `GET /api/v1/locations/provinces/{code}/wards` | Phường, xã của tỉnh đó (US-14 #2) |
+| `GET /api/v1/locations/provinces/{code}/wards` | Phường, xã **đang hoạt động** của tỉnh đó (US-14 #2), sắp theo tên tiếng Việt (Collator), trùng tên thì theo mã. Tỉnh không có hoặc mã sai định dạng → 404. `Cache-Control: public, max-age=86400` như danh sách tỉnh |
 
 Module khác dùng use case `DivisionQueryUseCase.resolve(provinceCode, wardCode)` của `location.division` → tên tỉnh, tên phường nếu phường thuộc tỉnh; ngược lại rỗng.

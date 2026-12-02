@@ -46,8 +46,8 @@ Mỗi story backend có đủ các task dưới đây, bỏ task không áp dụ
 
 | Mốc | Mục tiêu | Epic chính | Story | Điểm | Trạng thái |
 |---|---|---|:-:|:-:|---|
-| M1 | Nền móng chạy được | EP00 | 3 | 7 | 2/3 Done |
-| M2 | Khách xem được danh mục, sản phẩm | EP01, EP02, EP11 (một phần) | 11 | 30 | 3/11 Done |
+| M1 | Nền móng chạy được | EP00 | 3 | 7 | **Done** 3/3 |
+| M2 | Khách xem được danh mục, sản phẩm | EP01, EP02, EP11 (một phần) | 11 | 30 | 11/11 Done, chưa đo Lighthouse (S7) |
 | M3 | Khách mua được hàng (COD + online) | EP03, EP04, EP05, EP12 | 13 | 44 | To Do |
 | M4 | Tài khoản khách | EP06 | 6 | 17 | To Do |
 | M5 | Quản trị | EP07 – EP10 | 14 | 47 | To Do |
@@ -84,7 +84,7 @@ Task của FS-2: `docker compose config --quiet`; build image backend; kiểm he
 | FS-17 | Story | `inventory.stock`: bảng tồn kho, tạo dòng khi có SKU mới (nghe `SkuCreated`), tình trạng còn hàng `GET` công khai | SRS-INV-02 – 06; US-08 | Must | 3 | FS-13, FS-3 | **Done** (`feat/inventory-stock`) |
 | FS-18 | Story | Trang chi tiết sản phẩm: chi tiết biến thể, chuyển màu, chọn size và tình trạng | US-06, US-07, US-08; SRS-CAT-06, 13; SRS-INV-05 | Must | 3 | FS-14, FS-17 | **Done** (`feat/product-detail`) |
 | FS-19 | Story | Bảng size trên trang sản phẩm | US-09; SRS-CAT-18 | Should | 1 | FS-18 | **Done** (`feat/size-chart`) |
-| FS-20 | Story | `location`: nạp đơn vị hành chính từ `infra/seed/locations`, API chọn tỉnh/xã | 02-catalog mục 9, SRS-LOC-01 | Must | 1 | FS-1 | To Do |
+| FS-20 | Story | `location`: nạp đơn vị hành chính từ file có phiên bản, API chọn tỉnh/xã | 02-catalog mục 9, SRS-LOC-01 | Must | 1 | FS-1 | **Done** (`feat/location-division`) |
 
 Task của FS-13, chia hai phần:
 
@@ -119,6 +119,8 @@ Task của FS-19 (`feat/size-chart`):
 
 - **19a**: product đọc bảng size đang gắn qua `SizeChartReadPort` (`JdbcClient`, `jsonb` đọc dạng chữ rồi Jackson đổi sang `List`), trả kèm `ProductDetailView`; listing chuyển tiếp thành `sizeChart` của `GET /api/v1/variants/{code}`, vắng mặt khi chưa gắn. Chỉ đọc: aggregate `SizeChart` và luật SRS-CAT-18 để FS-48.
 - **19b**: `SizeChartDialog` (nút "Hướng dẫn chọn size", `<dialog>`, `<table>` có `caption` và `th scope`), đặt ngoài `PurchasePanel` để màu không mua được vẫn xem được.
+
+Task của FS-20 (`feat/location-division`): module `location`, context `division`, chỉ phụ thuộc `common`. Dữ liệu từ Quyết định 19/2025/QĐ-TTg qua bản chuyển MIT (SAD OPEN-4), sinh bằng `scripts/convert-locations.py` vào `backend/src/main/resources/seed/locations/2026-09-20.json` (34 tỉnh, 3.321 xã). Đổi so với SRS bản trước: file nằm trong classpath thay vì `infra/seed` (image backend không thấy `infra/`). `DivisionDatasetJob` (mọi profile) đọc file → `LoadDivisionDatasetUseCase`: `DivisionDataset` kiểm toàn file trước khi ghi, khoá `dataset_version`, file không mới hơn thì bỏ qua, file thiếu tỉnh đang có thì dừng khởi động, upsert theo lô, tắt phường không còn trong file (không xoá, có lại thì bật lại). `WardSelectionPolicy`: chỉ phường `active`, sắp Collator tiếng Việt. API `GET /api/v1/locations/provinces`, `…/provinces/{code}/wards` (cache một ngày, tỉnh lạ 404); `DivisionQueryUseCase.resolve` cho ordering, customer. Chưa có giao diện: ô chọn tỉnh/xã làm cùng trang checkout (FS-24/25).
 
 **Mốc M2 xong khi:** từ menu vào danh mục, lọc, tìm, mở trang sản phẩm, chọn màu/size thấy tình trạng còn hàng; Lighthouse ≥ 90 trên trang danh mục (S7).
 
