@@ -239,6 +239,58 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+  /api/v1/locations/provinces:
+    get:
+      operationId: getProvinces
+      summary: Danh sách tỉnh, thành phố (02-catalog mục 9)
+      description: |
+        Theo thứ tự trong file đơn vị hành chính đang nạp (SRS-LOC-01). Dữ liệu chỉ đổi khi deploy file mới, nên
+        trình duyệt và proxy giữ một ngày. Khách chưa đăng nhập gọi được.
+      tags: [location]
+      responses:
+        '200':
+          description: Mọi tỉnh, thành phố
+          headers:
+            Cache-Control:
+              schema: { type: string, example: 'max-age=86400, public' }
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Province'
+  /api/v1/locations/provinces/{code}/wards:
+    get:
+      operationId: getWardsOfProvince
+      summary: Phường, xã của một tỉnh (US-14 #2)
+      description: |
+        Chỉ phường, xã đang hoạt động; phường không còn trong file nạp mới nhất bị bỏ (SRS-LOC-01). Sắp theo tên tiếng
+        Việt, trùng tên thì theo mã. Cache một ngày như danh sách tỉnh.
+      tags: [location]
+      parameters:
+        - name: code
+          in: path
+          required: true
+          description: Mã tỉnh 2 chữ số. Sai định dạng hoặc không có → 404
+          schema: { type: string, example: '79' }
+      responses:
+        '200':
+          description: Phường, xã của tỉnh; mảng rỗng nếu tỉnh chưa có phường nào đang hoạt động
+          headers:
+            Cache-Control:
+              schema: { type: string, example: 'max-age=86400, public' }
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Ward'
+        '404':
+          description: Không có tỉnh với mã này (NOT_FOUND)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
 components:
   schemas:
     StockStatus:
@@ -481,6 +533,20 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/CategoryNode'
+    Province:
+      description: Tỉnh, thành phố trực thuộc trung ương (Quyết định 19/2025/QĐ-TTg)
+      type: object
+      required: [code, name]
+      properties:
+        code: { type: string, pattern: '^\d{2}$', example: '79' }
+        name: { type: string, example: Thành phố Hồ Chí Minh }
+    Ward:
+      description: Phường, xã, đặc khu (cấp xã). Mã duy nhất trên cả nước, không đổi khi đơn vị đổi tên
+      type: object
+      required: [code, name]
+      properties:
+        code: { type: string, pattern: '^\d{5}$', example: '26743' }
+        name: { type: string, example: Phường Bến Thành }
     Status:
       description: Không trả phiên bản database hay số migration (SRS-GEN-04)
       type: object

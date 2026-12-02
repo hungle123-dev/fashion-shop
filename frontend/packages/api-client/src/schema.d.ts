@@ -132,6 +132,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/locations/provinces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Danh sách tỉnh, thành phố (02-catalog mục 9)
+         * @description Theo thứ tự trong file đơn vị hành chính đang nạp (SRS-LOC-01). Dữ liệu chỉ đổi khi deploy file mới, nên
+         *     trình duyệt và proxy giữ một ngày. Khách chưa đăng nhập gọi được.
+         */
+        get: operations["getProvinces"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/locations/provinces/{code}/wards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Phường, xã của một tỉnh (US-14
+         * @description Chỉ phường, xã đang hoạt động; phường không còn trong file nạp mới nhất bị bỏ (SRS-LOC-01). Sắp theo tên tiếng
+         *     Việt, trùng tên thì theo mã. Cache một ngày như danh sách tỉnh.
+         */
+        get: operations["getWardsOfProvince"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -432,6 +474,20 @@ export interface components {
             path: string;
             children: components["schemas"]["CategoryNode"][];
         };
+        /** @description Tỉnh, thành phố trực thuộc trung ương (Quyết định 19/2025/QĐ-TTg) */
+        Province: {
+            /** @example 79 */
+            code: string;
+            /** @example Thành phố Hồ Chí Minh */
+            name: string;
+        };
+        /** @description Phường, xã, đặc khu (cấp xã). Mã duy nhất trên cả nước, không đổi khi đơn vị đổi tên */
+        Ward: {
+            /** @example 26743 */
+            code: string;
+            /** @example Phường Bến Thành */
+            name: string;
+        };
         /** @description Không trả phiên bản database hay số migration (SRS-GEN-04) */
         Status: {
             /**
@@ -669,6 +725,60 @@ export interface operations {
             };
             /** @description Thiếu sku_id, quá 50 giá trị, hoặc không phải UUID (VALIDATION_FAILED) */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getProvinces: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Mọi tỉnh, thành phố */
+            200: {
+                headers: {
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Province"][];
+                };
+            };
+        };
+    };
+    getWardsOfProvince: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Mã tỉnh 2 chữ số. Sai định dạng hoặc không có → 404 */
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Phường, xã của tỉnh; mảng rỗng nếu tỉnh chưa có phường nào đang hoạt động */
+            200: {
+                headers: {
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ward"][];
+                };
+            };
+            /** @description Không có tỉnh với mã này (NOT_FOUND) */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

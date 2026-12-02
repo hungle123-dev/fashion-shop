@@ -19,3 +19,5 @@ export type ListingSort = NonNullable<NonNullable<operations["getListings"]["par
 export type VariantDetail = components["schemas"]["VariantDetail"];
 export type StockStatus = components["schemas"]["StockStatus"];
 export type StockStatusList = components["schemas"]["StockStatusList"];
+export type Province = components["schemas"]["Province"];
+export type Ward = components["schemas"]["Ward"];
